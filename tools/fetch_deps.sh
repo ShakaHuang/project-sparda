@@ -47,4 +47,7 @@ if [ ! -f turnip/libvulkan_turnip.so ]; then
   rm -f "$TMPZIP"
 fi
 
+mkdir -p stb
+get https://raw.githubusercontent.com/nothings/stb/master/stb_vorbis.c stb/stb_vorbis.c
+
 echo "third_party ready"
