@@ -658,10 +658,6 @@ public class Launcher extends Activity {
             browseFolder(start);
         });
         col.addView(chooseBtn);
-        importBtn.setVisibility(View.GONE);
-        packBtn.setVisibility(View.GONE);
-        importBtn.setVisibility(View.GONE);
-        packBtn.setVisibility(View.GONE);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
