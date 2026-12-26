@@ -1,5 +1,5 @@
 /*
- * android_main.c - SDL3 entry on Android for RE Engine (2019) (RE Engine, DX11).
+ * android_main.c - SDL3 entry on Android for Devil May Cry 5 (RE Engine) (RE Engine, DX11).
  * SDLActivity calls SDL_main on its SDLThread with <game dir> <user dir>.
  */
 #define _GNU_SOURCE
@@ -25,10 +25,10 @@ void hp_wsi_set_screen(uint32_t w, uint32_t h);
 void hp_wsi_set_hz(uint32_t hz);
 void hp_wsi_pause(int paused, int wait_ms);
 void hp_dxvk_save_pipeline_cache(void) __attribute__((weak));
-void re2LoadCustomVulkanDriver(const char *tempDir);
-void *re2GetVulkanInstanceProcAddr(void);
-const char *re2GetVulkanDriverSummary(void);
-const char *re2GetDetectedGpu(void);
+void dmc5LoadCustomVulkanDriver(const char *tempDir);
+void *dmc5GetVulkanInstanceProcAddr(void);
+const char *dmc5GetVulkanDriverSummary(void);
+const char *dmc5GetDetectedGpu(void);
 int hp_dxvk_load_backend(const char *ver, const char *userdir, void *vk_gipa);
 const char *hp_dxvk_backend_name(void);
 void w64_user32_set_screen(int w, int h);
@@ -106,7 +106,7 @@ static void env_from_property(void)
         if (!eq) continue;
         *eq = 0;
         setenv(t, eq + 1, 1);
-        __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "env %s=%s", t, eq + 1);
+        __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "env %s=%s", t, eq + 1);
     }
 }
 
@@ -523,13 +523,13 @@ static void mkdirs(const char *path)
 /* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
-static void seed_re2_config(const char *userdir, int sw, int sh, int fps_cap, const char *preset)
+static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, const char *preset)
 {
     char dir[1400], p[1500], mp[1500];
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_re2_v8", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v8", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -587,9 +587,9 @@ static void seed_re2_config(const char *userdir, int sw, int sh, int fps_cap, co
     if (fsr_ovr >= 0 && fsr_ovr <= 4) fsr = fsr_ovr;
     /* RE Engine's Interlaced checkerboard renderer requires TAA (aa >= 2) to reconstruct cleanly. */
     if (rmethod && aa < 2) aa = 2;
-    /* Always use PCFrame_Rate=2 (Variable) in RE2 so the precision monotonic pacer in
+    /* Always use PCFrame_Rate=2 (Variable) in DMC5 so the precision monotonic pacer in
      * hp_native_present() is the single source of truth for 30/60 FPS pacing (avoids double-limiting
-     * with RE2's FIXING30 sleeper and prevents 150-300 fps menu thermal spikes on 120 Hz MAILBOX). */
+     * with DMC5's FIXING30 sleeper and prevents 150-300 fps menu thermal spikes on 120 Hz MAILBOX). */
     int fr = 2;
     FILE *f = fopen(p, "wb");
     if (!f) return;
@@ -757,11 +757,11 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 
     /* Load selected Vulkan driver (Auto Adreno-6xx Turnip / System / Custom user .zip/.so) BEFORE DXVK init. */
     const char *vk_tmp = getenv("DMC5_VK_TEMP_DIR");
-    re2LoadCustomVulkanDriver(vk_tmp ? vk_tmp : w64_userdir);
+    dmc5LoadCustomVulkanDriver(vk_tmp ? vk_tmp : w64_userdir);
 
     /* Dynamically load selected DXVK backend (1.9.2 or 2.6.9-gplall) with automatic fallback. */
     const char *dxvk_req = getenv("DMC5_DXVK_BACKEND");
-    if (hp_dxvk_load_backend(dxvk_req, w64_userdir, re2GetVulkanInstanceProcAddr()) != 0) {
+    if (hp_dxvk_load_backend(dxvk_req, w64_userdir, dmc5GetVulkanInstanceProcAddr()) != 0) {
         w64_log("[android] FATAL: failed to load any DXVK backend");
         return 1;
     }
@@ -820,7 +820,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) { w64_log("[android] SDL_Init: %s", SDL_GetError()); return 1; }
-    g_win = SDL_CreateWindow("Resident Evil 2", 0, 0, SDL_WINDOW_FULLSCREEN);
+    g_win = SDL_CreateWindow("Devil May Cry 5", 0, 0, SDL_WINDOW_FULLSCREEN);
     if (!g_win) { w64_log("[android] SDL_CreateWindow: %s", SDL_GetError()); return 1; }
     SDL_GetWindowSizeInPixels(g_win, &g_sw, &g_sh);
     const char *rs = getenv("W64_RENDER_SIZE");
@@ -841,7 +841,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     char scr[32];
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
-    seed_re2_config(w64_userdir, g_sw, g_sh, fps_cap, preset);
+    seed_dmc5_config(w64_userdir, g_sw, g_sh, fps_cap, preset);
 
     /* Load initial rumble mode and mouse sensitivity from launcher env vars. */
     {
@@ -859,10 +859,10 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 
     /* Self-describing startup diagnostic header (also persisted for 1-Tap Copy Log). */
     w64_log("[diag] GPU: %s | DXVK: %s | Async: %s | VRAM: %s | Rumble: %d",
-            re2GetDetectedGpu(), hp_dxvk_backend_name(), async_mode,
+            dmc5GetDetectedGpu(), hp_dxvk_backend_name(), async_mode,
             getenv("W64_VRAM_MB") && *getenv("W64_VRAM_MB") ? getenv("W64_VRAM_MB") : "auto",
             __atomic_load_n(&g_rumble_mode, __ATOMIC_RELAXED));
-    w64_log("[diag] %s", re2GetVulkanDriverSummary());
+    w64_log("[diag] %s", dmc5GetVulkanDriverSummary());
     w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | FrameQ: %d | TbdrSafe: %s | CPU: %s | Shaders: %s | Interlaced: %s | Telemetry: %s | GpuProf: %s | HUD: %s | Turbo: %s | JIT: dmc5jit-v4",
             g_sw, g_sh, preset, fps_cap, frame_q, tbdr_safe ? "on" : "off",
             getenv("W64_NCPU") && *getenv("W64_NCPU") ? getenv("W64_NCPU") : "auto",
@@ -880,7 +880,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         FILE *df = fopen(diagp, "w");
         if (df) {
             fprintf(df, "GPU: %s\n%s\nRender: %dx%d | Preset: %s | FPS: %d | JIT: dmc5jit-v4\n",
-                    re2GetDetectedGpu(), re2GetVulkanDriverSummary(), g_sw, g_sh, preset, fps_cap);
+                    dmc5GetDetectedGpu(), dmc5GetVulkanDriverSummary(), g_sw, g_sh, preset, fps_cap);
             fclose(df);
         }
     }

@@ -474,7 +474,7 @@ public class Launcher extends Activity {
         String out = sb.toString();
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("re2-runtime.log", out));
+            cm.setPrimaryClip(ClipData.newPlainText("dmc5-runtime.log", out));
             if (hasLog) status.setText(getString(R.string.status_log_copied, Math.max(1, out.length() / 1024)));
             else status.setText(R.string.status_log_empty);
         }

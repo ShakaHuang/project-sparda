@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-shot Dual-Mode Android APK build for RE Engine (2019) (arm64-v8a):
+# One-shot Dual-Mode Android APK build for Devil May Cry 5 (RE Engine) (arm64-v8a):
 #   tools/build.sh --lazy                                  -> out/ProjectSparda-Android-Lazy-<ver>.apk
 #   tools/build.sh --aot <game dir | ZIP | DevilMayCry5.exe> [opts] -> out/ProjectSparda-Android-AOT-<ver>.apk
 set -e
@@ -45,12 +45,12 @@ rm -rf "$AOT_ASSETS" "$STAGE"
 echo "== 1/7 third-party sources"
 sh tools/fetch_deps.sh
 
-echo "== 2/7 build clean-room Cranelift ARM64 JIT (libre2jit.a)"
+echo "== 2/7 build clean-room Cranelift ARM64 JIT (libdmc5jit.a)"
 export CARGO_HOME="${CARGO_HOME:-$ROOT/work/cargo}"
 export CC_aarch64_linux_android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
 export AR_aarch64_linux_android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
-if [ ! -f jit/target/aarch64-linux-android/release/libre2jit.a ] || [ -n "$FORCE" ]; then
+if [ ! -f jit/target/aarch64-linux-android/release/libdmc5jit.a ] || [ -n "$FORCE" ]; then
   (cd jit && cargo build --release --target aarch64-linux-android --lib)
 fi
 
@@ -125,7 +125,7 @@ if [ -z "$DMC5_KEYSTORE" ]; then
   if [ ! -f "$KS" ]; then
     keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
       -alias dmc5recomp -keyalg RSA -keysize 2048 -validity 10000 \
-      -dname "CN=RE2RecompAndroid, O=LocalBuild" >/dev/null 2>&1
+      -dname "CN=DMC5RecompAndroid, O=LocalBuild" >/dev/null 2>&1
   fi
   export DMC5_KEYSTORE="$KS" DMC5_KEYSTORE_PASSWORD=android DMC5_KEY_ALIAS=dmc5recomp DMC5_KEY_PASSWORD=android
 fi
@@ -135,7 +135,7 @@ echo "sdk.dir=$SDK" > android/local.properties
 VER=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)
 mkdir -p out
 RAW="android/app/build/outputs/apk/release/app-release.apk"
-ALIGNED="$ROOT/work/re2-aligned.apk"
+ALIGNED="$ROOT/work/dmc5-aligned.apk"
 if [ "$MODE" = "aot" ]; then
   OUT="out/ProjectSparda-Android-AOT-$VER.apk"
 else

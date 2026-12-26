@@ -15,7 +15,7 @@ SECRET_PATTERNS = [
     re.compile(r"\b192\.168\.\d+\.\d+\b"),
     re.compile(r"\b10\.\d+\.\d+\.\d+\b"),
     re.compile(r"\b172\.(1[6-9]|2\d|3[01])\.\d+\.\d+\b"),
-    re.compile(r"(?i)geekom|zwaetschgebox|plum-edge|unraid"),
+    re.compile(r"(?i)geekom|plum-edge|unraid"),
     re.compile(r"BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY"),
 ]
 

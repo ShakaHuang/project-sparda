@@ -1,6 +1,6 @@
 //! Persistent ASLR-safe on-device relocatable JIT code cache (`<userdir>/jit_cache/`).
 //!
-//! Format: append-only binary log `<cache_dir>/re2jit-v1-<arch>-<pe_sha16>.bin`.
+//! Format: append-only binary log `<cache_dir>/dmc5jit-v1-<arch>-<pe_sha16>.bin`.
 //! Each record stores the unpatched relocatable machine code + `(offset, helper_id)` table.
 //! On reload, `patch_relocs` fills in current-process helper addresses so cached code is
 //! 100% ASLR-safe across restarts, and truncated tail records are safely ignored.
@@ -14,7 +14,7 @@ use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const CACHE_MAGIC: &[u8; 8] = b"RE2JIT04";
+pub const CACHE_MAGIC: &[u8; 8] = b"DMC5JIT04";
 pub const CACHE_VERSION: u32 = 4;
 pub const RECORD_MAGIC: u32 = 0x5245_4331; // "REC1"
 
@@ -209,7 +209,7 @@ fn load_cache_file(
 }
 
 /// Find the highest-capability compatible bundled AOT file in `dir`:
-/// `re2jit-v{CACHE_VERSION}-{arch}-aot-c{aot_caps}-t{tso}-{pe_sha16}.bin`
+/// `dmc5jit-v{CACHE_VERSION}-{arch}-aot-c{aot_caps}-t{tso}-{pe_sha16}.bin`
 /// where `(aot_caps & host_caps) == aot_caps` (so portable `c0` bundles load on all ARM64 devices,
 /// while `c7` bundles load on LSE+FP16+DotProd devices and fall back cleanly on older CPUs).
 fn find_compatible_aot_bundle(
@@ -219,7 +219,7 @@ fn find_compatible_aot_bundle(
     tso: u32,
     pe_sha16: &str,
 ) -> Option<PathBuf> {
-    let prefix = format!("re2jit-v{CACHE_VERSION}-{arch}-aot-c");
+    let prefix = format!("dmc5jit-v{CACHE_VERSION}-{arch}-aot-c");
     let suffix = format!("-t{tso}-{pe_sha16}.bin");
     let mut best: Option<(u32, PathBuf)> = None;
     if let Ok(entries) = fs::read_dir(dir) {
@@ -272,11 +272,11 @@ impl DiskCache {
         let tso = arm_tso_mode();
         // Remove stale older-version cache files so upgrades don't leave hundreds of MB behind.
         if let Ok(entries) = fs::read_dir(&dir) {
-            let cur_prefix = format!("re2jit-v{CACHE_VERSION}-");
+            let cur_prefix = format!("dmc5jit-v{CACHE_VERSION}-");
             for entry in entries.flatten() {
                 let name = entry.file_name();
                 if let Some(s) = name.to_str() {
-                    if s.starts_with("re2jit-v") && s.ends_with(".bin") && !s.starts_with(&cur_prefix) {
+                    if s.starts_with("dmc5jit-v") && s.ends_with(".bin") && !s.starts_with(&cur_prefix) {
                         let _ = fs::remove_file(entry.path());
                     }
                 }
@@ -301,7 +301,7 @@ impl DiskCache {
 
         // 2. Load mutable Lazy-JIT cache on top (skipping any VAs already covered by AOT so old
         //    Lazy-JIT code never overwrites AOT or wastes hundreds of MiB of RWX RAM / swap).
-        let path = dir.join(format!("re2jit-v{CACHE_VERSION}-{arch}-c{caps}-t{tso}-{pe_sha16}.bin"));
+        let path = dir.join(format!("dmc5jit-v{CACHE_VERSION}-{arch}-c{caps}-t{tso}-{pe_sha16}.bin"));
         let res = load_cache_file(&path, pe_size, arena, nt_table, aot_loaded > 0);
         let loaded = aot_loaded + res.loaded;
         let mut valid_len = res.valid_len;
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn aot_bundle_caps_compat_and_lazy_overlay() {
-        let dir = std::env::temp_dir().join(format!("re2_aot_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dmc5_aot_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -415,7 +415,7 @@ mod tests {
         };
 
         // Portable c0 AOT bundle matches any host_caps (0, 1, 7, ...)
-        let aot_c0 = dir.join(format!("re2jit-v{CACHE_VERSION}-{arch}-aot-c0-t{tso}-{sha16}.bin"));
+        let aot_c0 = dir.join(format!("dmc5jit-v{CACHE_VERSION}-{arch}-aot-c0-t{tso}-{sha16}.bin"));
         let written = write_aot_bundle(
             &aot_c0,
             pe_size,
@@ -425,7 +425,7 @@ mod tests {
         assert!(written > 24);
 
         // Caps compatibility logic: c7 requires host_caps & 7 == 7, c0 matches any host_caps
-        let aot_c7 = dir.join(format!("re2jit-v{CACHE_VERSION}-{arch}-aot-c7-t{tso}-{sha16}.bin"));
+        let aot_c7 = dir.join(format!("dmc5jit-v{CACHE_VERSION}-{arch}-aot-c7-t{tso}-{sha16}.bin"));
         write_aot_bundle(&aot_c7, pe_size, &[(0x14000_3000, 0, mk_dummy())]).unwrap();
         assert_eq!(find_compatible_aot_bundle(&dir, arch, 0, tso, sha16), Some(aot_c0.clone()));
         assert_eq!(find_compatible_aot_bundle(&dir, arch, 7, tso, sha16), Some(aot_c7.clone()));

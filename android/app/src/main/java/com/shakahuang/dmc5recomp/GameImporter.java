@@ -24,7 +24,7 @@ import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
 /**
- * Copies the player's own RE Engine (2019) (DX11 non-RT) PC installation into app storage
+ * Copies the player's own Devil May Cry 5 (RE Engine) (DX11 non-RT) PC installation into app storage
  * (internal or removable SD card), or unpacks a ZIP/ZIP64 data pack via FileChannel.
  */
 final class GameImporter {

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This repository contains clean-room runtime, launcher, build tooling, and JIT glue code licensed under the MIT License (see `LICENSE`). It contains **no** copyrighted game binaries or game assets from *RE Engine (2019)* (all rights belong to their respective owners).
+This repository contains clean-room runtime, launcher, build tooling, and JIT glue code licensed under the MIT License (see `LICENSE`). It contains **no** copyrighted game binaries or game assets from *Devil May Cry 5 (RE Engine)* (all rights belong to their respective owners).
 
 Building the Android APK fetches and links the following open-source third-party projects:
 

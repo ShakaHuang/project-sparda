@@ -15,7 +15,7 @@ import android.view.View;
 import java.util.Locale;
 
 /**
- * RE Engine (2019) touch gamepad overlay driving XInput pad 0 (Left Stick + Right Stick + D-Pad +
+ * Devil May Cry 5 (RE Engine) touch gamepad overlay driving XInput pad 0 (Left Stick + Right Stick + D-Pad +
  * A/B/X/Y/LB/RB/LT/RT/LS/RS/Map/Start) + empty-screen drag look + Android Pointer Capture for
  * hardware mice + drag-to-customize touch layout + live non-focus-stealing Quick Settings Drawer.
  */

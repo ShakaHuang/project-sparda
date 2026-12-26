@@ -262,7 +262,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "re2-jit"
+name = "dmc5-jit"
 version = "0.1.0"
 dependencies = [
  "cranelift-codegen",

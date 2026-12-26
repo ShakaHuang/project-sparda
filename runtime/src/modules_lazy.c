@@ -1,5 +1,5 @@
 /*
- * modules_lazy.c - Clean-room module layout table for RE Engine (2019) Lazy JIT builds.
+ * modules_lazy.c - Clean-room module layout table for Devil May Cry 5 (RE Engine) Lazy JIT builds.
  * Loads DevilMayCry5.exe from the user's PC copy at runtime.
  */
 #ifdef W64_LAZY_JIT

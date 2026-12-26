@@ -186,7 +186,7 @@ static void *xa_mixer_thread(void *arg)
 
         /* Invoke IXAudio2EngineCallback::OnProcessingPassStart and
          * IXAudio2VoiceCallback::OnVoiceProcessingPassStart(BytesRequired) BEFORE
-         * mixing — Wwise (RE2's CAkSinkXAudio2) submits PCM buffers and wakes its
+         * mixing — Wwise (DMC5's CAkSinkXAudio2) submits PCM buffers and wakes its
          * audio render thread exclusively from OnVoiceProcessingPassStart! */
         int npass = 0, neng = 0;
         pthread_mutex_lock(&g_xamu);

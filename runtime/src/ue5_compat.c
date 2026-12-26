@@ -1654,7 +1654,7 @@ static void k32_WritePrivateProfileStringW_(CPU *c)
         } else if (strcasecmp(key8, "VSync") == 0 && strcasecmp(val8, "true") == 0) {
             free(val8); val8 = strdup("False");
         } else if (strcasecmp(key8, "PCVSync") == 0 && strcmp(val8, "0") == 0) {
-            free(val8); val8 = strdup("1"); /* RE2 inverted boolean: 1 = Off */
+            free(val8); val8 = strdup("1"); /* DMC5 inverted boolean: 1 = Off */
         } else if (strcasecmp(key8, "HDRMode") == 0 && strcmp(val8, "0") != 0) {
             free(val8); val8 = strdup("0");
         } else if (strcasecmp(key8, "FullScreenMode") == 0 && strcasecmp(val8, "true") == 0) {

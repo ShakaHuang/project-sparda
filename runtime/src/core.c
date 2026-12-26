@@ -43,7 +43,7 @@ void w64_log(const char *fmt, ...)
     char ts[24];
     snprintf(ts, sizeof ts, "[+%02u:%02u.%03u] ", mins, secs, rem);
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_INFO, "RE2Recomp", buf);
+    __android_log_write(ANDROID_LOG_INFO, "DMC5Recomp", buf);
 #endif
     fputs(ts, stderr);
     fputs(buf, stderr);

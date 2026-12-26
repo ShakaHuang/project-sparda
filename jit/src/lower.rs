@@ -1679,7 +1679,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     }
 
     pub(crate) fn emit_poll_backedge(&mut self) {
-        // In native identity-memory mode (RE2 Android/Host), step_limit is UINT64_MAX and
+        // In native identity-memory mode (DMC5 Android/Host), step_limit is UINT64_MAX and
         // NT_EXIT_POLL / NT_TURN_QUANTUM are unused; skip per-loop polling overhead completely.
         if self.identity_mem {
             return;

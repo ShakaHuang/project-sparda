@@ -26,13 +26,13 @@ static void* g_vk_gipa = nullptr;
 static char g_vk_summary[256] = "Vulkan driver: System (default)";
 static char g_vk_gpu[128] = "unknown";
 
-extern "C" void* re2GetVulkanInstanceProcAddr(void) { return g_vk_gipa; }
-extern "C" const char* re2GetVulkanDriverSummary(void) { return g_vk_summary; }
-extern "C" const char* re2GetDetectedGpu(void) { return g_vk_gpu; }
+extern "C" void* dmc5GetVulkanInstanceProcAddr(void) { return g_vk_gipa; }
+extern "C" const char* dmc5GetVulkanDriverSummary(void) { return g_vk_summary; }
+extern "C" const char* dmc5GetDetectedGpu(void) { return g_vk_gpu; }
 
 static void setSummary(const char* fmt, const char* a, const char* b = "", const char* c = "") {
     std::snprintf(g_vk_summary, sizeof(g_vk_summary), fmt, a ? a : "", b ? b : "", c ? c : "");
-    __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "%s", g_vk_summary);
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "%s", g_vk_summary);
 }
 
 #ifdef DMC5_ADRENOTOOLS
@@ -136,12 +136,12 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 }
 #endif
 
-extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
+extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
 #ifdef DMC5_ADRENOTOOLS
     const char* turboEnv = std::getenv("DMC5_ADRENO_TURBO");
     if (turboEnv && std::atoi(turboEnv) != 0) {
         adrenotools_set_turbo(true);
-        __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "Adreno turbo clocks enabled (adrenotools_set_turbo)");
+        __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "Adreno turbo clocks enabled (adrenotools_set_turbo)");
     }
     uint32_t vendorId = 0, sysApiVersion = 0;
     std::string detectedGpu = readKgslModel();
@@ -150,7 +150,7 @@ extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
     if (!detectedGpu.empty()) std::snprintf(g_vk_gpu, sizeof(g_vk_gpu), "%s", detectedGpu.c_str());
 
     Dl_info dli{};
-    if (!dladdr(reinterpret_cast<const void*>(&re2LoadCustomVulkanDriver), &dli) || !dli.dli_fname) return;
+    if (!dladdr(reinterpret_cast<const void*>(&dmc5LoadCustomVulkanDriver), &dli) || !dli.dli_fname) return;
     std::string hooks(dli.dli_fname);
     auto slash = hooks.rfind('/');
     if (slash == std::string::npos) return;
