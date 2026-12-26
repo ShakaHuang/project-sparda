@@ -1,4 +1,20 @@
+<p align="center"><img src="docs/icon_512.png" width="160" alt="Project Sparda logo" /></p>
+
+<p align="center"><img src="docs/icon_512.png" width="160" alt="Project Sparda logo" /></p>
+
 # Project Sparda
+
+<p align="center">
+<a href="https://t.me/shakahuangrecomp">Telegram</a> ·
+<a href="https://youtube.com/@thatkidhuang">YouTube</a> ·
+<a href="https://github.com/ShakaHuang/project-sparda/releases/latest">Download</a>
+</p>
+
+<p align="center">
+<a href="https://t.me/shakahuangrecomp">Telegram</a> ·
+<a href="https://youtube.com/@thatkidhuang">YouTube</a> ·
+<a href="https://github.com/ShakaHuang/project-sparda/releases/latest">Download</a>
+</p>
 
 Devil May Cry 5 (PC) running on Android ARM64 through on-device
 x86-64 to ARM64 recompilation. No game data is included; bring
@@ -39,7 +55,7 @@ your own legally obtained copy.
 
 Saves live under the app user folder and survive updates.
 Clearing the JIT cache forces a full recompile on next launch.
-Report problems through GitHub Issues with the LOG tab attached,
+Report problems in the Telegram channel or GitHub Issues, with the LOG tab attached,
 after removing anything personal from it.
 
 Devil May Cry 5 is a trademark of Capcom. This is an unofficial
