@@ -520,7 +520,7 @@ static void mkdirs(const char *path)
     mkdir(buf, 0777);
 }
 
-/* Seed re2_config.ini into <userdir>/game_overlay/ on first run or whenever the user
+/* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
 static void seed_re2_config(const char *userdir, int sw, int sh, int fps_cap, const char *preset)
@@ -528,7 +528,7 @@ static void seed_re2_config(const char *userdir, int sw, int sh, int fps_cap, co
     char dir[1400], p[1500], mp[1500];
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
-    snprintf(p, sizeof p, "%s/re2_config.ini", dir);
+    snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
     snprintf(mp, sizeof mp, "%s/.cfg_re2_v8", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
@@ -644,7 +644,7 @@ static void seed_re2_config(const char *userdir, int sw, int sh, int fps_cap, co
     fclose(f);
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }
-    w64_log("[android] wrote re2_config.ini (DX11 Borderless %dx%d, preset=%s, %d fps, rmethod=%d, fsr=%d, tex=%d, low_ram=%d)",
+    w64_log("[android] wrote dmc5config.ini (DX11 Borderless %dx%d, preset=%s, %d fps, rmethod=%d, fsr=%d, tex=%d, low_ram=%d)",
             sw, sh, preset ? preset : "balanced", fps_cap, rmethod, fsr, tex, low_ram);
 }
 

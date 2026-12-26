@@ -1,7 +1,7 @@
 /*
- * main.c - Linux debug host: maps re2.exe from the game directory and runs it via Cranelift Lazy JIT.
+ * main.c - Linux debug host: maps DevilMayCry5.exe from the game directory and runs it via Cranelift Lazy JIT.
  *
- * usage: re2-lazy <game dir with re2.exe> [user dir]
+ * usage: re2-lazy <game dir with DevilMayCry5.exe> [user dir]
  * env:   W64_TRACE=1|2|3, W64_LOGFILE, W64_ARGS, W64_ENV, W64_TIMEOUT (s), W64_HARD_IMPORTS=1
  */
 #define _GNU_SOURCE

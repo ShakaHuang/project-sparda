@@ -28,7 +28,7 @@ import java.util.zip.InflaterInputStream;
  * (internal or removable SD card), or unpacks a ZIP/ZIP64 data pack via FileChannel.
  */
 final class GameImporter {
-    static final String MAIN_EXE = "re2.exe";
+    static final String MAIN_EXE = "DevilMayCry5.exe";
     static final String MAIN_PAK = "re_chunk_000.pak";
 
     interface Progress { void update(String file, long done, long total, long bytesPerSecond); }
@@ -176,7 +176,7 @@ final class GameImporter {
             for (File f : fs) {
                 String n = f.getName().toLowerCase(Locale.ROOT);
                 if (f.isFile() && f.canRead() && n.endsWith(".zip")
-                        && (!dir.equals(HUB_FALLBACK) || n.startsWith("re2") || n.startsWith("project-raccoon") || n.startsWith("raccoon")))
+                        && (!dir.equals(HUB_FALLBACK) || n.startsWith("dmc5") || n.startsWith("project-sparda") || n.startsWith("sparda")))
                     return f;
             }
         }

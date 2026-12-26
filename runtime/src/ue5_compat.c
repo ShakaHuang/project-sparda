@@ -1365,7 +1365,7 @@ static void k32_GetProcessTimes_(CPU *c)
 static void k32_GetProcessHandleCount_(CPU *c) { if (A(1)) wr32(A(1), 64); RET(1); }
 static void k32_QueryFullProcessImageNameW_(CPU *c)
 {
-    static const char *p = "C:\\Game\\re2.exe";
+    static const char *p = "C:\\Game\\DevilMayCry5.exe";
     uint32_t cap = A(3) ? rd32(A(3)) : 0;
     int need = utf8_to_w16(p, NULL, 0);
     if (A(2) && cap >= (uint32_t)need) {
@@ -1645,7 +1645,7 @@ static void k32_WritePrivateProfileStringW_(CPU *c)
     ini_resolve_path(f8, rpath, sizeof rpath, 0);
     ini_resolve_path(f8, wpath, sizeof wpath, 1);
 
-    /* Never let in-game preset changes switch re2_config.ini to DirectX12, re-enable FIFO VSync
+    /* Never let in-game preset changes switch dmc5config.ini to DirectX12, re-enable FIFO VSync
      * input lag, turn on HDRMode on an SDR swapchain, or override Borderless resolution. */
     if (key8 && val8) {
         if ((strcasecmp(key8, "TargetPlatform") == 0 || strcasecmp(key8, "PCDXver") == 0 || strcasecmp(key8, "Capability") == 0) &&
@@ -1888,7 +1888,7 @@ static const w64_export_t ue5_compat_exports[] = {
     { "MSVCP140.dll", "?is@?$ctype@D@std@@QEBA_NFD@Z", ctype_is_c_ },
     { "MSVCP140.dll", "?is@?$ctype@_W@std@@QEBA_NF_W@Z", ctype_is_w_ },
     { "MSVCP140.dll", "?_Getcat@?$ctype@_W@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z", msvcp_getcat_ },
-    /* MSVCP140 wide-char (_W) iostream / streambuf (needed by 117M DX11 re2.exe build) */
+    /* MSVCP140 wide-char (_W) iostream / streambuf (needed by 117M DX11 DevilMayCry5.exe build) */
     { "MSVCP140.dll", "??0?$basic_ios@_WU?$char_traits@_W@std@@@std@@IEAA@XZ", ios_ctor_ },
     { "MSVCP140.dll", "??1?$basic_ios@_WU?$char_traits@_W@std@@@std@@UEAA@XZ", u_retv_ },
     { "MSVCP140.dll", "?setstate@?$basic_ios@_WU?$char_traits@_W@std@@@std@@QEAAXH_N@Z", ios_setstate_ },

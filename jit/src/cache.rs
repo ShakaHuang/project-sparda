@@ -21,7 +21,7 @@ pub const RECORD_MAGIC: u32 = 0x5245_4331; // "REC1"
 pub const FLAG_EH: u32 = 4;
 
 /// Streaming writer for large ASLR-safe relocatable ARM64 AOT bundles so even 300k+
-/// functions (e.g. full `re2.exe`) build in < 2 GB RAM on modest host machines.
+/// functions (e.g. full `DevilMayCry5.exe`) build in < 2 GB RAM on modest host machines.
 pub struct AotBundleWriter {
     tmp_path: PathBuf,
     final_path: PathBuf,
