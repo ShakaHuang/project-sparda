@@ -1,3 +1,7 @@
+<p align="center"><img src="docs/icon_512.png" width="160" alt="Project Sparda logo" /></p>
+
+# Project Sparda
+
 
 <p align="center">
 <a href="https://t.me/shakahuangrecomp">Telegram</a> ·
