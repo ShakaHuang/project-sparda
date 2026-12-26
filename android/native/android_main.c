@@ -795,6 +795,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         if (cf) {
             fprintf(cf,
                 "d3d11.disableMsaa = True\n"
+                "d3d11.maxFeatureLevel = 10_1\n"
                 "d3d11.relaxedBarriers = %s\n"
                 "d3d11.floatControls = False\n"
                 "dxgi.maxFrameLatency = %d\n",
