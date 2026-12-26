@@ -11,6 +11,8 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
+#include <cstdio>
 #include <mutex>
 #include <condition_variable>
 #include <chrono>
@@ -36,6 +38,26 @@ namespace {
 std::mutex g_mu;
 uint32_t g_screen_w = 1280, g_screen_h = 720, g_screen_hz = 60;
 uint32_t g_buf_w = 0, g_buf_h = 0;
+// Present-time upscale (FSR): game renders at g_screen, surface buffers stay at
+// output size so the swapchain blit upscales instead of SurfaceFlinger.
+bool present_upscale(uint32_t* ow, uint32_t* oh) {
+    const char* e = getenv("HP_PRESENT_FSR");
+    if (!e || e[0] != '1') return false;
+    const char* o = getenv("W64_OUTPUT_SIZE");
+    int w = 0, h = 0;
+    if (!o || sscanf(o, "%dx%d", &w, &h) != 2 || w <= 0 || h <= 0) return false;
+    if ((uint32_t)w <= g_screen_w && (uint32_t)h <= g_screen_h) return false;
+    *ow = (uint32_t)w; *oh = (uint32_t)h; return true;
+}
+#ifdef __ANDROID__
+void set_geometry(ANativeWindow* win, uint32_t w, uint32_t h) {
+    uint32_t ow, oh;
+    if (present_upscale(&ow, &oh)) { w = ow; h = oh; }
+    static uint32_t lw = 0, lh = 0;
+    if (w != lw || h != lh) { lw = w; lh = h; fprintf(stderr, "[hp_wsi] buffers geometry %ux%u (screen %ux%u)\n", w, h, g_screen_w, g_screen_h); }
+    ANativeWindow_setBuffersGeometry(win, (int32_t)w, (int32_t)h, 0);
+}
+#endif
 HWND g_handle = nullptr;
 uintptr_t g_generation = 0x1000;
 #ifdef __ANDROID__
@@ -72,7 +94,7 @@ int hp_wsi_has_window(void) { std::lock_guard<std::mutex> l(g_mu); return g_wind
 void hp_wsi_set_screen(uint32_t w, uint32_t h) {
     std::lock_guard<std::mutex> l(g_mu);
     g_screen_w = w; g_screen_h = h; g_screen_fixed = true;
-    if (g_window) ANativeWindow_setBuffersGeometry(g_window, (int32_t)w, (int32_t)h, 0);
+    if (g_window) set_geometry(g_window, w, h);
 }
 void hp_wsi_set_hz(uint32_t hz) {
     std::lock_guard<std::mutex> l(g_mu);
@@ -84,7 +106,7 @@ void* hp_wsi_set_window(ANativeWindow* window) {
         if (window == g_window) return g_handle;
         if (window) {
             ANativeWindow_acquire(window);
-            if (g_screen_fixed) ANativeWindow_setBuffersGeometry(window, (int32_t)g_screen_w, (int32_t)g_screen_h, 0);
+            if (g_screen_fixed) set_geometry(window, g_screen_w, g_screen_h);
             else { g_screen_w = (uint32_t)ANativeWindow_getWidth(window); g_screen_h = (uint32_t)ANativeWindow_getHeight(window); }
         }
         if (g_window) ANativeWindow_release(g_window);
@@ -236,7 +258,7 @@ void getWindowSize(HWND window, uint32_t* w, uint32_t* h) {
 void resizeWindow(HWND window, DxvkWindowState*, uint32_t w, uint32_t h) {
     std::lock_guard<std::mutex> l(g_mu);
 #ifdef __ANDROID__
-    if (g_window && window && ANativeWindow_setBuffersGeometry(g_window, (int32_t)w, (int32_t)h, 0) == 0) { g_buf_w = w; g_buf_h = h; }
+    if (g_window && window) { set_geometry(g_window, w, h); g_buf_w = w; g_buf_h = h; }
 #else
     (void)window; (void)w; (void)h;
 #endif

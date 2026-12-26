@@ -81,7 +81,7 @@
     <string name="status_source_internal">Internal storage</string>
     <string name="status_source_sdcard">SD card</string>
     <string name="status_source_hub">OBB / Plum Hub</string>
-    <string name="status_no_data">No game data yet. Import your PC copy of Devil May Cry 5 (DX11 non-RT) or copy it via USB/SD card.</string>
+    <string name="status_no_data">No game found. Copy your PC folder to /sdcard/DMC5, or tap Choose Game Folder and point to it (any name works).</string>
     <string name="status_jit_cache_cleared">JIT code cache cleared. Functions will recompile cleanly on next launch.</string>
     <string name="status_jit_cache_empty">empty</string>
     <string name="status_log_copied">Diagnostic header + runtime log copied to clipboard (%1$d KB).</string>
@@ -93,7 +93,15 @@
     <string name="status_pack_unreadable_err">Data pack could not be read: %1$s</string>
     <string name="progress_extracting">Extracting data pack: %1$s … %2$.2f / %3$.2f GB%4$s</string>
     <string name="progress_copying">Copying %1$s … %2$.2f / %3$.2f GB%4$s</string>
-    <string name="help_text">Requires your own PC copy of Devil May Cry 5 (DirectX 11 non-RT branch; containing DevilMayCry5.exe and re_chunk_000.pak; approx. 40 GB).\n\nImport target (%1$s, %2$.1f GB free):\n%3$s\n\nYou can also copy the PC folder directly via USB/SD card into any external app folder listed above or OBB folder:\n%4$s\n\nAccessible saves:\n%5$s\n\nConfig overlay and JIT cache:\n%6$s</string>
+    <string name="help_text">Requires your own PC copy of Devil May Cry 5 (DirectX 11 non-RT branch; containing DevilMayCry5.exe and re_chunk_000.pak; approx. 40 GB).
+
+Copy the folder anywhere on storage (e.g. /sdcard/DMC5) and tap Choose Game Folder. The game is read in place, never copied into app data.
+
+Saves (inside the game folder):
+%5$s
+
+Config overlay and JIT cache:
+%6$s</string>
     <string name="imp_missing_files">DevilMayCry5.exe and re_chunk_000.pak are missing in this folder. Select your Devil May Cry 5 PC installation folder (DX11 non-RT branch).</string>
     <string name="imp_low_space">Not enough free storage: %1$.1f GB required, %2$.1f GB free.</string>
     <string name="imp_low_space_extract">Not enough free storage to extract: %1$.1f GB required, %2$.1f GB free.</string>

@@ -70,7 +70,7 @@ public class Launcher extends Activity {
     private LinearLayout[] pages;
     private Button[] menuBtns;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
-    private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn;
+    private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn, maliSafeBtn;
     private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
@@ -116,7 +116,6 @@ public class Launcher extends Activity {
 
     /** Preferred import destination: mounted volume with the most free space (prefers SD card for 23.5 GB PAK). */
     static File bestImportDir(Activity a) {
-        if (hasAllFiles()) { File d = dmc5Dir(); d.mkdirs(); return d; }
         List<File> dirs = allImportDirs(a);
         File best = dirs.get(0);
         long bestFree = GameImporter.freeBytes(best);
@@ -144,7 +143,12 @@ public class Launcher extends Activity {
         if (hasAllFiles()) {
             String saved = a.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).getString(PREF_GAME_DIR, null);
             if (saved != null && GameImporter.installed(new File(saved))) return new File(saved);
-            if (GameImporter.installed(dmc5Dir())) return dmc5Dir();
+        }
+        if (hasAllFiles()) {
+            for (String n : new String[]{"DMC5", "DevilMayCry5", "Devil May Cry 5"}) {
+                File c = new File(Environment.getExternalStorageDirectory(), n);
+                if (GameImporter.installed(c)) return c;
+            }
         }
         for (File d : allImportDirs(a)) {
             if (GameImporter.installed(d)) return d;
@@ -167,6 +171,12 @@ public class Launcher extends Activity {
     /** Accessible save directory in Android/media/<pkg>/saves with .nomedia (falls back to userDir/steam_saves). */
     @SuppressWarnings("deprecation")
     static File saveDir(Activity a) {
+        File g = gameDir(a);
+        if (hasAllFiles() && GameImporter.installed(g)) {
+            File s = new File(g, "saves");
+            s.mkdirs();
+            return s;
+        }
         File[] media = a.getExternalMediaDirs();
         if (media != null && media.length > 0 && media[0] != null
                 && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(media[0]))) {
@@ -540,6 +550,33 @@ public class Launcher extends Activity {
         }
     }
 
+
+    private boolean isMaliSoc() {
+        String soc = "";
+        if (android.os.Build.VERSION.SDK_INT >= 31 && android.os.Build.SOC_MODEL != null)
+            soc = android.os.Build.SOC_MODEL;
+        String hw = android.os.Build.HARDWARE == null ? "" : android.os.Build.HARDWARE;
+        String all = (soc + " " + hw).toLowerCase();
+        return all.startsWith("mt") || all.contains(" mt") || all.contains("tensor") || all.contains("gs1") || all.contains("gs2");
+    }
+
+    private void applyMaliSafeFirstRun() {
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (p.contains("mali_safe_applied")) return;
+        p.edit().putBoolean("mali_safe_applied", true).apply();
+        if (!isMaliSoc()) return;
+        p.edit()
+            .putBoolean(PREF_TBDR_SAFE, true)
+            .putString(PREF_DXVK_VER, "1.9.2")
+            .putString(PREF_DXVK_ASYNC, "gpl_async")
+            .putString(PREF_RES, "720")
+            .putString(PREF_PRESET, "balanced")
+            .putInt(PREF_FPS, 30)
+            .putInt(PREF_FRAME_QUEUE, 2)
+            .putString(PREF_VRAM_MB, "3072")
+            .apply();
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
@@ -550,6 +587,7 @@ public class Launcher extends Activity {
         for (File d : allImportDirs(this)) d.mkdirs();
         userDir(this).mkdirs();
         saveDir(this);
+        applyMaliSafeFirstRun();
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -620,6 +658,10 @@ public class Launcher extends Activity {
             browseFolder(start);
         });
         col.addView(chooseBtn);
+        importBtn.setVisibility(View.GONE);
+        packBtn.setVisibility(View.GONE);
+        importBtn.setVisibility(View.GONE);
+        packBtn.setVisibility(View.GONE);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
@@ -676,8 +718,6 @@ public class Launcher extends Activity {
         cancelBtn.setVisibility(View.GONE);
         cancelBtn.setOnClickListener(v -> { if (importer != null) importer.cancel(); });
         row.addView(play, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f));
-        row.addView(importBtn, wp);
-        row.addView(packBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f));
         row.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pages[0].addView(row);
 
@@ -843,8 +883,25 @@ public class Launcher extends Activity {
             p.edit().putBoolean(PREF_TBDR_SAFE, !p.getBoolean(PREF_TBDR_SAFE, false)).apply();
             updateSettingButtons();
         });
+        maliSafeBtn = new Button(this);
+        maliSafeBtn.setText("Mali Safe");
+        maliSafeBtn.setOnClickListener(v -> {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            p.edit()
+                .putBoolean(PREF_TBDR_SAFE, true)
+                .putString(PREF_DXVK_VER, "1.9.2")
+                .putString(PREF_DXVK_ASYNC, "gpl_async")
+                .putString(PREF_RES, "720")
+                .putString(PREF_PRESET, "balanced")
+                .putInt(PREF_FPS, 30)
+                .putInt(PREF_FRAME_QUEUE, 2)
+                .putString(PREF_VRAM_MB, "3072")
+                .apply();
+            updateSettingButtons();
+        });
         settingsRow6.addView(frameQueueBtn, wp);
         settingsRow6.addView(tbdrSafeBtn, wp);
+        settingsRow6.addView(maliSafeBtn, wp);
         pages[2].addView(settingsRow6);
 
         LinearLayout settingsRow7 = new LinearLayout(this);
@@ -1128,38 +1185,70 @@ public class Launcher extends Activity {
         startActivity(i);
     }
 
+
+    /** Folder browser over real paths (needs All Files Access). */
     private void browseFolder(File dir) {
         File[] kids = dir.listFiles(f -> f.isDirectory() && !f.getName().startsWith("."));
         List<File> dirs = new ArrayList<>();
         if (kids != null) java.util.Collections.addAll(dirs, kids);
         dirs.sort((x, y) -> x.getName().compareToIgnoreCase(y.getName()));
-        List<String> names = new ArrayList<>();
-        names.add(">>> Use this folder <<<");
         File parent = dir.getParentFile();
         boolean hasParent = parent != null
                 && dir.getAbsolutePath().length() > Environment.getExternalStorageDirectory().getAbsolutePath().length();
-        if (hasParent) names.add("..");
-        for (File d : dirs) names.add(d.getName() + (GameImporter.installed(d) ? "  [game found]" : ""));
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(dir.getAbsolutePath())
-                .setItems(names.toArray(new String[0]), (dlg, which) -> {
-                    if (which == 0) {
-                        if (GameImporter.installed(dir)) {
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                                    .putString(PREF_GAME_DIR, dir.getAbsolutePath()).apply();
-                            refresh();
-                        } else {
-                            status.setText("DevilMayCry5.exe / re_chunk_000.pak not found in " + dir.getAbsolutePath());
-                        }
-                    } else if (hasParent && which == 1) {
-                        browseFolder(parent);
+        List<String> names = new ArrayList<>();
+        if (hasParent) names.add("\u2B06  ..");
+        for (File d : dirs) names.add("\uD83D\uDCC1  " + d.getName() + (GameImporter.installed(d) ? "   \u2713 game found" : ""));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(16), dp(20), dp(8));
+        box.setBackgroundColor(Color.rgb(24, 10, 12));
+        TextView title = new TextView(this);
+        title.setText("Choose Game Folder");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(title);
+        TextView path = new TextView(this);
+        path.setText(dir.getAbsolutePath());
+        path.setTextColor(Color.rgb(236, 132, 134));
+        path.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        path.setPadding(0, dp(4), 0, dp(12));
+        box.addView(path);
+        android.widget.ListView list = new android.widget.ListView(this);
+        list.setDividerHeight(0);
+        list.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
+            @Override public android.view.View getView(int pos, android.view.View v, android.view.ViewGroup p) {
+                TextView t = (TextView) super.getView(pos, v, p);
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                t.setPadding(dp(12), dp(14), dp(12), dp(14));
+                return t;
+            }
+        });
+        box.addView(list, new LinearLayout.LayoutParams(-1, dp(320)));
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setView(box)
+                .setPositiveButton("Use this folder", (d, w) -> {
+                    if (GameImporter.installed(dir)) {
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putString(PREF_GAME_DIR, dir.getAbsolutePath()).apply();
+                        refresh();
                     } else {
-                        browseFolder(dirs.get(which - (hasParent ? 2 : 1)));
+                        status.setText("DevilMayCry5.exe / re_chunk_000.pak not found in " + dir.getAbsolutePath());
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            dlg.dismiss();
+            if (hasParent && pos == 0) browseFolder(parent);
+            else browseFolder(dirs.get(pos - (hasParent ? 1 : 0)));
+        });
+        dlg.show();
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextColor(Color.rgb(236, 132, 134));
+        dlg.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.GRAY);
     }
+
     private void pickPack() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);

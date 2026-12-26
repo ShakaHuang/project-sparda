@@ -311,8 +311,12 @@ public class Dmc5Activity extends SDLActivity {
                 else if (sw == 960) sh = 720;
                 else if (sw == 800) sh = 600;
             }
-            Log.i("DMC5Recomp", "render surface " + sw + "x" + sh + " aspect=" + aspectMode + " view=" + viewW + "x" + viewH + " (display " + dispW + "x" + dispH + ")");
-            mSurface.getHolder().setFixedSize(sw, sh);
+            boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", true);
+            Log.i("DMC5Recomp", "render surface " + sw + "x" + sh + " aspect=" + aspectMode + " view=" + viewW + "x" + viewH + " (display " + dispW + "x" + dispH + ") presentFsr=" + presentFsr);
+            nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
+            nativeSetenv("W64_OUTPUT_SIZE", viewW + "x" + viewH);
+            if (presentFsr) mSurface.getHolder().setFixedSize(viewW, viewH);
+            else mSurface.getHolder().setFixedSize(sw, sh);
             nativeSetenv("W64_RENDER_SIZE", sw + "x" + sh);
         }
     }
