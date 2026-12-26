@@ -16,12 +16,12 @@ cd "$TP"
 get() { [ -s "$2" ] || curl -fsSL -o "$2" "$1"; }
 
 if [ ! -d dxvk-native/.git ]; then
-  git clone -q --depth 1 --branch "$DXVK_TAG" "$DXVK_REPO" dxvk-native
+  git clone -q --depth 1 --recursive --branch "$DXVK_TAG" "$DXVK_REPO" dxvk-native
   echo "dxvk-native $DXVK_TAG"
 fi
 
 if [ ! -d dxvk-gplall/.git ]; then
-  git clone -q --depth 1 --branch GPLALL-master-2.6.9 https://github.com/Digger1955/dxvk-gplall.git dxvk-gplall
+  git clone -q --depth 1 --recursive --branch GPLALL-master-2.6.9 https://github.com/Digger1955/dxvk-gplall.git dxvk-gplall
   echo "dxvk-gplall GPLALL-master-2.6.9"
 fi
 

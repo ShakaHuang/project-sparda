@@ -17,7 +17,7 @@ if dst.exists():
 dst.mkdir(parents=True)
 
 for sub in ("include", "src"):
-    shutil.copytree(src / sub, dst / sub, symlinks=True)
+    shutil.copytree(src / sub, dst / sub, symlinks=False)
 
 def replace(rel, old, new, optional=False):
     p = dst / rel
