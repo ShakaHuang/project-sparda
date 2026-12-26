@@ -538,7 +538,7 @@ pub unsafe extern "C" fn se_jit_call_nt_guest(c: *mut SeCpu, target: u64, resume
         for t in &GET_TID_TARGETS {
             if t.load(Ordering::Relaxed) == target {
                 let gs = cpu.gs_base;
-                cpu.r[0] = if gs != 0 { unsafe { core::ptr::read_unaligned((gs + 0x48) as *const u32) } as u64 } else { 0 };
+                cpu.r[0] = if gs != 0 { (unsafe { core::ptr::read_unaligned((gs + 0x48) as *const u32) }) as u64 } else { 0 };
                 cpu.rip = resume;
                 return SE_OK;
             }
