@@ -3,8 +3,8 @@
 #   Clean-Room Lazy JIT APK (default, zero game files needed):
 #     ./build.sh --lazy
 #   Self-Build ARM64 AOT APK (with automatic Lazy-JIT fallback, from your own PC DX11 non-RT copy):
-#     ./build.sh --aot "/path/to/RE-Engine-2019-PC-Folder" [--caps 0|7] [--tso 3]
-#     ./build.sh "/path/to/RE-Engine-2019-PC-Folder"
+#     ./build.sh --aot "/path/to/DMC5-PC-Folder" [--caps 0|7] [--tso 3]
+#     ./build.sh "/path/to/DMC5-PC-Folder"
 set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
 cd "$ROOT"
@@ -17,11 +17,11 @@ while [ $# -gt 0 ]; do
     --lazy)
       MODE="lazy"; shift ;;
     --aot)
-      MODE="aot"; GAME=${2:?--aot requires a path to your RE2 folder, ZIP, or DevilMayCry5.exe}; shift 2 ;;
+      MODE="aot"; GAME=${2:?--aot requires a path to your DMC5 folder, ZIP, or DevilMayCry5.exe}; shift 2 ;;
     --caps|--tso|--limit|--jobs)
       EXTRA_AOT_ARGS="$EXTRA_AOT_ARGS $1 ${2:?$1 requires a value}"; shift 2 ;;
     -h|--help)
-      echo "usage: ./build.sh [--lazy] | [--aot] <RE2 folder, ZIP, or DevilMayCry5.exe> [--caps 0|7] [--tso 3] [--limit N]"
+      echo "usage: ./build.sh [--lazy] | [--aot] <DMC5 folder, ZIP, or DevilMayCry5.exe> [--caps 0|7] [--tso 3] [--limit N]"
       exit 0 ;;
     *)
       if [ -z "$GAME" ]; then
@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-IMAGE=${RE2_DOCKER_IMAGE:-re2recomp-build:1}
+IMAGE=${DMC5_DOCKER_IMAGE:-dmc5recomp-build:1}
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   echo "== building Docker image $IMAGE"
   docker build -t "$IMAGE" -f docker/Dockerfile docker
@@ -42,10 +42,10 @@ if [ "$MODE" = "lazy" ]; then
   exec docker run --rm -v "$ROOT:/w" -w /w \
     -e JOBS="${JOBS:-}" \
     -e FORCE="${FORCE:-}" \
-    -e RE2_KEYSTORE="${RE2_KEYSTORE:-}" \
-    -e RE2_KEYSTORE_PASSWORD="${RE2_KEYSTORE_PASSWORD:-}" \
-    -e RE2_KEY_ALIAS="${RE2_KEY_ALIAS:-}" \
-    -e RE2_KEY_PASSWORD="${RE2_KEY_PASSWORD:-}" \
+    -e DMC5_KEYSTORE="${DMC5_KEYSTORE:-}" \
+    -e DMC5_KEYSTORE_PASSWORD="${DMC5_KEYSTORE_PASSWORD:-}" \
+    -e DMC5_KEY_ALIAS="${DMC5_KEY_ALIAS:-}" \
+    -e DMC5_KEY_PASSWORD="${DMC5_KEY_PASSWORD:-}" \
     "$IMAGE" sh tools/build.sh --lazy
 fi
 
@@ -62,8 +62,8 @@ fi
 exec docker run --rm -v "$ROOT:/w" -v "$MOUNT:/game:ro" -w /w \
   -e JOBS="${JOBS:-}" \
   -e FORCE="${FORCE:-}" \
-  -e RE2_KEYSTORE="${RE2_KEYSTORE:-}" \
-  -e RE2_KEYSTORE_PASSWORD="${RE2_KEYSTORE_PASSWORD:-}" \
-  -e RE2_KEY_ALIAS="${RE2_KEY_ALIAS:-}" \
-  -e RE2_KEY_PASSWORD="${RE2_KEY_PASSWORD:-}" \
+  -e DMC5_KEYSTORE="${DMC5_KEYSTORE:-}" \
+  -e DMC5_KEYSTORE_PASSWORD="${DMC5_KEYSTORE_PASSWORD:-}" \
+  -e DMC5_KEY_ALIAS="${DMC5_KEY_ALIAS:-}" \
+  -e DMC5_KEY_PASSWORD="${DMC5_KEY_PASSWORD:-}" \
   "$IMAGE" sh tools/build.sh --aot "$ARG" $EXTRA_AOT_ARGS

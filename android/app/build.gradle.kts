@@ -1,18 +1,18 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "ch.plum.re2recomp"
+    namespace = "com.shakahuang.dmc5recomp"
     compileSdk = 35
     ndkVersion = System.getenv("ANDROID_NDK")?.let { file(it).name } ?: "27.2.12479018"
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId = "ch.plum.re2recomp"
+        applicationId = "com.shakahuang.dmc5recomp"
         minSdk = 29
         targetSdk = 35
         versionCode = 15
         versionName = "0.3.5"
         ndk { abiFilters += "arm64-v8a" }
-        val isLazy = System.getenv("RE2_LAZY_JIT") != "0"
+        val isLazy = System.getenv("DMC5_LAZY_JIT") != "0"
         buildConfigField("boolean", "LAZY_JIT", isLazy.toString())
     }
     buildFeatures { buildConfig = true }
@@ -27,13 +27,13 @@ android {
     androidResources {
         noCompress += "bin"
     }
-    val ks = System.getenv("RE2_KEYSTORE")
+    val ks = System.getenv("DMC5_KEYSTORE")
     signingConfigs {
         if (ks != null) create("own") {
             storeFile = file(ks)
-            storePassword = System.getenv("RE2_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("RE2_KEY_ALIAS")
-            keyPassword = System.getenv("RE2_KEY_PASSWORD")
+            storePassword = System.getenv("DMC5_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("DMC5_KEY_ALIAS")
+            keyPassword = System.getenv("DMC5_KEY_PASSWORD")
         }
     }
     buildTypes {

@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="docs/icon_512.png" width="144" alt="Project Raccoon icon" />
+  <img src="docs/icon_512.png" width="144" alt="Project Sparda icon" />
 </p>
 
-<h1 align="center">Project Raccoon</h1>
+<h1 align="center">Project Sparda</h1>
 
 <p align="center"><strong>Resident Evil 2 for Android</strong><br>Play the PC version on your Android device.</p>
 
 <p align="center">
-  <a href="https://github.com/XHYN-PH/project-raccoon/releases/latest"><img src="https://img.shields.io/github/v/release/XHYN-PH/project-raccoon?label=Release&amp;color=green" alt="Latest release" /></a>
+  <a href="https://github.com/ShakaHuang/project-sparda/releases/latest"><img src="https://img.shields.io/github/v/release/ShakaHuang/project-sparda?label=Release&amp;color=green" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Status-In%20Development-yellow" alt="In development" />
   <img src="https://img.shields.io/badge/Android-10%2B-green" alt="Android 10 or newer" />
   <img src="https://img.shields.io/badge/Architecture-ARM64--v8a-blue" alt="ARM64 architecture" />
@@ -15,16 +15,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/XHYN-PH/project-raccoon/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/ShakaHuang/project-sparda/releases/latest"><strong>Download</strong></a> ·
   <a href="https://discord.gg/C6x8ZXBjvg"><strong>Discord</strong></a> ·
-  <a href="https://youtube.com/@xhyn_ph"><strong>YouTube</strong></a>
+  <a href="https://youtube.com/@thatkidhuang"><strong>YouTube</strong></a>
 </p>
 
 ---
 
 ## Overview
 
-Return to Raccoon City on Android. **Project Raccoon** takes its name from the city at the heart of **Resident Evil 2**, bringing the PC version to mobile with touch and controller support. Based on the original Android runtime by [zwaetschge](https://github.com/zwaetschge), enhanced by XHYN_PH.
+Return to Raccoon City on Android. **Project Sparda** takes its name from the city at the heart of **Resident Evil 2**, bringing the PC version to mobile with touch and controller support. Based on the original Android runtime by [zwaetschge](https://github.com/zwaetschge), enhanced by Shaka Huang.
 
 > [!NOTE]
 > **In development:** Gameplay has been shown, and the port remains in development. Bugs, crashes and visual problems may occur; full-game stability and device compatibility are still being worked on.
@@ -62,7 +62,7 @@ Choose your resolution and frame rate in the launcher, then play with **touch co
 
 ## Get started
 
-1. Open **[Download](https://github.com/XHYN-PH/project-raccoon/releases/latest)** and install the latest **Lazy JIT APK**.
+1. Open **[Download](https://github.com/ShakaHuang/project-sparda/releases/latest)** and install the latest **Lazy JIT APK**.
 2. Copy your PC game files to your device, or prepare them as a ZIP file.
 3. Open the app and choose **Choose Folder** or **Choose Data Pack (ZIP)**. Select the folder or ZIP containing re2.exe, re_chunk_000.pak, and the matching game files and patches.
 4. Wait for the import to finish, adjust settings if needed, and tap **Play**.
@@ -123,7 +123,7 @@ Fixes and refinements are planned for future updates; progress depends on reprod
 1. Reproduce the issue and note what you were doing.
 2. After reproducing the problem, return to the launcher and tap **Export Log (GitHub)** to save the log, or **Copy Runtime Log** to copy it. Attach the exported file or paste the copied log with your report.
 3. Include your **device model, GPU, Android version, app version, selected driver and renderer**, plus what happened and how to reproduce it. A screenshot or video helps with visual issues.
-4. Send the report in [Discord](https://discord.gg/C6x8ZXBjvg) or open a [GitHub issue](https://github.com/XHYN-PH/project-raccoon/issues). Remove any personal information from logs before sharing.
+4. Send the report in [Discord](https://discord.gg/C6x8ZXBjvg) or open a [GitHub issue](https://github.com/ShakaHuang/project-sparda/issues). Remove any personal information from logs before sharing.
 
 If no log was created, say that in the report and include the steps and device details so we can investigate the logging problem too.
 
@@ -139,7 +139,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for build commands and technical references
 ## Credits
 
 - **[zwaetschge](https://github.com/zwaetschge)** — original Android runtime and foundational port work.
-- **XHYN_PH** — project modifications and enhancements.
+- **Shaka Huang** — project modifications and enhancements.
 - Open-source components retain their respective licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 *Resident Evil 2 belongs to its respective owners. This project is not affiliated with the game's creators.*

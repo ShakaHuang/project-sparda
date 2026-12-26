@@ -16,7 +16,7 @@ Target build: **RE Engine (2019)** (PC Steam, DirectX 11 non-RT branch, AppID `8
   - ABI-exact `CONCRT140.dll` `_Concurrent_queue_base_v4` (invoking guest `vtable[1]` `_Copy_item` and `vtable[2]` `_Assign_and_destroy_item`).
   - Clean-room Media Foundation COM shim (`IMFAttributes`, `IMFMediaType`/`IMFAudioMediaType`, `IMFByteStream`, `IMFSourceReader` EOS, `IMFDXGIDeviceManager`) + clean `DXGI_ERROR_UNSUPPORTED` for `D3D11_CREATE_DEVICE_VIDEO_SUPPORT`.
   - `amd_ags_x64.dll` (`AGS_NO_AMD_DRIVER_INSTALLED`), `SETUPAPI`, `HID`, `D3DKMT*`, `DINPUT8`, `IMM32`, `WINHTTP`, `CRYPT32`, `PROPSYS`, missing UCRT helpers.
-  - Full offline async `ISteamRemoteStorage014` save persistence (`FileWriteAsync`, `FileReadAsync`, `FileReadAsyncComplete`, MSVC `CCallbackBase` `Run()` dispatch + `ISteamUtils::IsAPICallCompleted`/`GetAPICallResult`) saving visibly under `Android/media/ch.plum.re2recomp/saves/`.
+  - Full offline async `ISteamRemoteStorage014` save persistence (`FileWriteAsync`, `FileReadAsync`, `FileReadAsyncComplete`, MSVC `CCallbackBase` `Run()` dispatch + `ISteamUtils::IsAPICallCompleted`/`GetAPICallResult`) saving visibly under `Android/media/ch.plum.dmc5recomp/saves/`.
 
 ## Verification Ledger
 
@@ -46,7 +46,7 @@ Target build: **RE Engine (2019)** (PC Steam, DirectX 11 non-RT branch, AppID `8
 | Milestone / Benchmark | Status | Evidence |
 |---|---|---|
 | Stock Samsung Qualcomm `512.615.98` (Vulkan `1.1.128`) diagnosed | FIXED | Green bloom & doubled-image corruption in Gas Station + `~21–23 fps`; Auto-Turnip now selects bundled **Mesa Turnip 26 (`25.99.99`, Vulkan `1.4.335`)** automatically on Adreno 7xx `< Vk 1.3`, yielding 100% clean PC-grade rendering and ~400 MB less PSS |
-| Removable SD-card 23.5 GB game data auto-detection (`exFAT`) | PASS | Auto-detected `/storage/.../Android/data/ch.plum.re2recomp/files/game` in Launcher |
+| Removable SD-card 23.5 GB game data auto-detection (`exFAT`) | PASS | Auto-detected `/storage/.../Android/data/ch.plum.dmc5recomp/files/game` in Launcher |
 | **720p (`1280×800`) Low · Interlaced · 30 FPS** *(Out-of-the-Box Default, Auto Turnip 26)* — 2+ min continuous Gas Station gameplay + movement + zombie cutscene | **PASS (`30.0 fps` locked)** | `1,200 / 1,200` consecutive frames `p50=33.3 ms / p95=33.6 ms / p99=33.7–34.3 ms / max=33.9–35.0 ms` (`0` frames `> 45 ms`), `thermal_pwrlevel=0` (`599–791 MHz @ 75–77%` GPU; also verified `30.0 fps` under worst-case `492 MHz` `pwrlevel=6` clamp), `3.48 GB` PSS (`2.90 GB` RSS), `0/1000` audio underruns (`docs/images/android-tabs8u-gas-station-30fps.jpg`) |
 | CPU thermal & context-switch optimization (`4/8` big.LITTLE perf cores + lock-free `H_EVENT` / `CRITICAL_SECTION`) | PASS | Kernel `sys` CPU cut `273% → 96%`, idle lifted `33% → 367%`, keeping Prime/Gold cores cool & unthrottled |
 

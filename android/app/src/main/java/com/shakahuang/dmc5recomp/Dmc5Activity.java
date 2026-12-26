@@ -1,4 +1,4 @@
-package ch.plum.re2recomp;
+package com.shakahuang.dmc5recomp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -28,7 +28,7 @@ import java.io.InputStream;
  * SDL3 hosts the Vulkan surface, input and audio; libmain.so hosts the Win64 runtime,
  * Cranelift ARM64 JIT, WASAPI audio sink, libadrenotools Vulkan loader, and Direct3D 11 via DXVK Native.
  */
-public class Re2Activity extends SDLActivity {
+public class Dmc5Activity extends SDLActivity {
     private PadView padView;
     private String touchMode = "auto";
     private static volatile Vibrator sVibrator;
@@ -189,25 +189,25 @@ public class Re2Activity extends SDLActivity {
         nativeSetenv("W64_GFX_PRESET", preset);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
         nativeSetenv("DXVK_HUD", fpsHud ? "fps" : "");
-        nativeSetenv("RE2_ADRENO_TURBO", adrenoTurbo ? "1" : "0");
+        nativeSetenv("DMC5_ADRENO_TURBO", adrenoTurbo ? "1" : "0");
         nativeSetenv("W64_PROF", perfLog ? "1" : "0");
         nativeSetenv("HP_STUTTER", perfLog ? "1" : "0");
         nativeSetenv("HP_GPU_PROF", gpuProf ? "1" : "0");
         nativeSetenv("HP_MAX_FRAME_LATENCY", String.valueOf(frameQueue));
         nativeSetenv("HP_TBDR_SAFE", tbdrSafe ? "1" : "0");
-        nativeSetenv("RE2_DXVK_BACKEND", dxvkVer != null ? dxvkVer : "1.9.2");
-        nativeSetenv("RE2_DXVK_ASYNC", dxvkAsync != null ? dxvkAsync : "gpl_async");
+        nativeSetenv("DMC5_DXVK_BACKEND", dxvkVer != null ? dxvkVer : "1.9.2");
+        nativeSetenv("DMC5_DXVK_ASYNC", dxvkAsync != null ? dxvkAsync : "gpl_async");
         if (vramMb != null && !vramMb.isEmpty() && !"auto".equals(vramMb)) nativeSetenv("W64_VRAM_MB", vramMb);
         else nativeSetenv("W64_VRAM_MB", "");
-        nativeSetenv("RE2_RUMBLE_MODE", String.valueOf(rumbleMode));
-        nativeSetenv("RE2_MOUSE_SENS", String.format(java.util.Locale.US, "%.2f", mouseSens));
+        nativeSetenv("DMC5_RUMBLE_MODE", String.valueOf(rumbleMode));
+        nativeSetenv("DMC5_MOUSE_SENS", String.format(java.util.Locale.US, "%.2f", mouseSens));
         try {
             nativeSetRumbleMode(rumbleMode);
             nativeSetMouseSens(mouseSens);
         } catch (Throwable ignored) { }
-        if ("on".equals(interlacedMode)) nativeSetenv("HP_RE2_INTERLACED", "1");
-        else if ("off".equals(interlacedMode)) nativeSetenv("HP_RE2_INTERLACED", "0");
-        else nativeSetenv("HP_RE2_INTERLACED", "");
+        if ("on".equals(interlacedMode)) nativeSetenv("HP_DMC5_INTERLACED", "1");
+        else if ("off".equals(interlacedMode)) nativeSetenv("HP_DMC5_INTERLACED", "0");
+        else nativeSetenv("HP_DMC5_INTERLACED", "");
         if (cpuCores != null && !cpuCores.isEmpty() && !"auto".equals(cpuCores)) nativeSetenv("W64_NCPU", cpuCores);
         else nativeSetenv("W64_NCPU", "");
         if (shaderThreads != null && !shaderThreads.isEmpty()) nativeSetenv("HP_DXVK_ASYNC_THREADS", shaderThreads);
@@ -237,27 +237,27 @@ public class Re2Activity extends SDLActivity {
         /* Vulkan driver selection (Auto / Bundled Turnip / System / Custom .zip/.so) */
         File vkTmp = new File(getCacheDir(), "adrenotools");
         vkTmp.mkdirs();
-        nativeSetenv("RE2_VK_TEMP_DIR", vkTmp.getAbsolutePath());
+        nativeSetenv("DMC5_VK_TEMP_DIR", vkTmp.getAbsolutePath());
         File mesaCache = new File(getCacheDir(), "mesa_cache");
         mesaCache.mkdirs();
-        nativeSetenv("RE2_MESA_CACHE_DIR", mesaCache.getAbsolutePath());
+        nativeSetenv("DMC5_MESA_CACHE_DIR", mesaCache.getAbsolutePath());
         String vkMode = (in != null && in.hasExtra("vk_driver")) ? in.getStringExtra("vk_driver") : null;
         if ("custom".equals(vkMode)) {
-            nativeSetenv("RE2_VK_DRIVER", "custom");
-            nativeSetenv("RE2_VK_DRIVER_DIR", in.getStringExtra("vk_dir"));
-            nativeSetenv("RE2_VK_DRIVER_LIB", in.getStringExtra("vk_lib"));
-            nativeSetenv("RE2_VK_DRIVER_NAME", in.getStringExtra("vk_name"));
+            nativeSetenv("DMC5_VK_DRIVER", "custom");
+            nativeSetenv("DMC5_VK_DRIVER_DIR", in.getStringExtra("vk_dir"));
+            nativeSetenv("DMC5_VK_DRIVER_LIB", in.getStringExtra("vk_lib"));
+            nativeSetenv("DMC5_VK_DRIVER_NAME", in.getStringExtra("vk_name"));
         } else if (vkMode != null) {
-            nativeSetenv("RE2_VK_DRIVER", vkMode);
+            nativeSetenv("DMC5_VK_DRIVER", vkMode);
         } else {
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, prefs);
             if (cd != null) {
-                nativeSetenv("RE2_VK_DRIVER", "custom");
-                nativeSetenv("RE2_VK_DRIVER_DIR", cd.dirPath);
-                nativeSetenv("RE2_VK_DRIVER_LIB", cd.libName);
-                nativeSetenv("RE2_VK_DRIVER_NAME", cd.name);
+                nativeSetenv("DMC5_VK_DRIVER", "custom");
+                nativeSetenv("DMC5_VK_DRIVER_DIR", cd.dirPath);
+                nativeSetenv("DMC5_VK_DRIVER_LIB", cd.libName);
+                nativeSetenv("DMC5_VK_DRIVER_NAME", cd.name);
             } else {
-                nativeSetenv("RE2_VK_DRIVER", prefs.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
+                nativeSetenv("DMC5_VK_DRIVER", prefs.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
             }
         }
 

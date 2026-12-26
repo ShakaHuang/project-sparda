@@ -98,7 +98,7 @@ void w64_shutdown(int code)
 static void env_from_property(void)
 {
     char v[PROP_VALUE_MAX] = "";
-    __system_property_get("debug.re2recomp.env", v);
+    __system_property_get("debug.dmc5recomp.env", v);
     if (!v[0]) return;
     char *save = NULL;
     for (char *t = strtok_r(v, ";", &save); t; t = strtok_r(NULL, ";", &save)) {
@@ -285,7 +285,7 @@ void w64_rumble_set(uint16_t left, uint16_t right)
     }
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeBindHost(JNIEnv *env, jclass cls)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeBindHost(JNIEnv *env, jclass cls)
 {
     JavaVM *jvm = NULL;
     if ((*env)->GetJavaVM(env, &jvm) == JNI_OK && jvm) {
@@ -298,7 +298,7 @@ JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeBindHost(JNIEnv 
     }
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetRumbleMode(JNIEnv *env, jclass cls, jint mode)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeSetRumbleMode(JNIEnv *env, jclass cls, jint mode)
 {
     (void)env; (void)cls;
     int m = (int)mode;
@@ -312,7 +312,7 @@ JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetRumbleMode(JN
     if (!(m & 2)) phone_rumble_jni(0, 0);
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetMouseSens(JNIEnv *env, jclass cls, jfloat sens)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeSetMouseSens(JNIEnv *env, jclass cls, jfloat sens)
 {
     (void)env; (void)cls;
     if (sens < 0.2f) sens = 0.2f;
@@ -320,7 +320,7 @@ JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetMouseSens(JNI
     g_mouse_sens = sens;
 }
 
-JNIEXPORT jint JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeGetFpsTenths(JNIEnv *env, jclass cls)
+JNIEXPORT jint JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeGetFpsTenths(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     static unsigned long s_prev_n = 0;
@@ -339,7 +339,7 @@ JNIEXPORT jint JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeGetFpsTenths(JNI
     return (jint)s_fps10;
 }
 
-JNIEXPORT jstring JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeGetDxvkName(JNIEnv *env, jclass cls)
+JNIEXPORT jstring JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeGetDxvkName(JNIEnv *env, jclass cls)
 {
     (void)cls;
     return (*env)->NewStringUTF(env, hp_dxvk_backend_name());
@@ -403,7 +403,7 @@ static int gamepad_event_update(const SDL_Event *e)
     }
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetPad(JNIEnv *env, jclass cls, jint buttons, jint lt, jint rt,
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeSetPad(JNIEnv *env, jclass cls, jint buttons, jint lt, jint rt,
                                                                        jint lx, jint ly, jint rx, jint ry)
 {
     (void)env; (void)cls;
@@ -423,7 +423,7 @@ static void *tap_thread(void *arg)
     return NULL;
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeTap(JNIEnv *env, jclass cls, jfloat x, jfloat y)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeTap(JNIEnv *env, jclass cls, jfloat x, jfloat y)
 {
     (void)env; (void)cls;
     int px = (int)(x * (float)(g_sw > 0 ? g_sw : 1280));
@@ -433,7 +433,7 @@ JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeTap(JNIEnv *env,
     if (pthread_create(&th, NULL, tap_thread, (void *)(uintptr_t)packed) == 0) pthread_detach(th);
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeLook(JNIEnv *env, jclass cls, jfloat dx, jfloat dy)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeLook(JNIEnv *env, jclass cls, jfloat dx, jfloat dy)
 {
     (void)env; (void)cls;
     float s = g_mouse_sens;
@@ -442,13 +442,13 @@ JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeLook(JNIEnv *env
     if (mx || my) w64_user32_raw_mouse(mx, my, 0, 0);
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeKey(JNIEnv *env, jclass cls, jint vk, jboolean down)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeKey(JNIEnv *env, jclass cls, jint vk, jboolean down)
 {
     (void)env; (void)cls;
     if (vk) w64_user32_key((int)vk, down ? 1 : 0);
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeMouseMove(JNIEnv *env, jclass cls, jfloat x, jfloat y, jboolean relative)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeMouseMove(JNIEnv *env, jclass cls, jfloat x, jfloat y, jboolean relative)
 {
     (void)env; (void)cls;
     if (relative) {
@@ -466,19 +466,19 @@ JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeMouseMove(JNIEnv
     }
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeMouseButton(JNIEnv *env, jclass cls, jint btn, jboolean down)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeMouseButton(JNIEnv *env, jclass cls, jint btn, jboolean down)
 {
     (void)env; (void)cls;
     w64_user32_mouse_btn((int)btn, down ? 1 : 0);
 }
 
-JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeMouseWheel(JNIEnv *env, jclass cls, jint wheel)
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeMouseWheel(JNIEnv *env, jclass cls, jint wheel)
 {
     (void)env; (void)cls;
     w64_user32_mouse_wheel((int)wheel);
 }
 
-JNIEXPORT jboolean JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeCursorShown(JNIEnv *env, jclass cls)
+JNIEXPORT jboolean JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeCursorShown(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     return w64_user32_cursor_shown() ? JNI_TRUE : JNI_FALSE;
@@ -535,13 +535,13 @@ static void seed_re2_config(const char *userdir, int sw, int sh, int fps_cap, co
     int low_ram = (ram <= (9ull << 30));
     int is_low = (preset && strcmp(preset, "low") == 0);
     int is_high = (preset && strcmp(preset, "high") == 0);
-    const char *il_env = getenv("HP_RE2_INTERLACED");
+    const char *il_env = getenv("HP_DMC5_INTERLACED");
     /* Use RE Engine native temporal Interlaced rendering by default on Low, and on <=8 GB / 30 FPS
      * mobile thermal profiles at Balanced/900p+ (cuts G-buffer & deferred lighting ~42% while TAA
      * reconstructs a crisp frame; >=12 GB flagships like Odin 3 stay full Progressive). */
     int auto_il = is_low || (low_ram && (fps_cap == 30 || sw >= 1600));
     int rmethod = (il_env && *il_env) ? (atoi(il_env) != 0 ? 1 : 0) : (auto_il ? 1 : 0);
-    const char *fsr_env = getenv("HP_RE2_FSR");
+    const char *fsr_env = getenv("HP_DMC5_FSR");
     int fsr_ovr = (fsr_env && *fsr_env) ? atoi(fsr_env) : -1;
     char want_sig[128], have_sig[128] = "";
     snprintf(want_sig, sizeof want_sig, "%s:%d:%dx%d:r%d:m%d:f%d\n",
@@ -694,13 +694,13 @@ static void archive_prev_log(const char *userdir, const char *logp)
 __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 {
     env_from_property();
-    snprintf(w64_gamedir, sizeof w64_gamedir, "%s", argc > 1 ? argv[1] : "/sdcard/Android/data/ch.plum.re2recomp/files/game");
-    snprintf(w64_userdir, sizeof w64_userdir, "%s", argc > 2 ? argv[2] : "/sdcard/Android/data/ch.plum.re2recomp/files/user");
+    snprintf(w64_gamedir, sizeof w64_gamedir, "%s", argc > 1 ? argv[1] : "/sdcard/Android/data/com.shakahuang.dmc5recomp/files/game");
+    snprintf(w64_userdir, sizeof w64_userdir, "%s", argc > 2 ? argv[2] : "/sdcard/Android/data/com.shakahuang.dmc5recomp/files/user");
     mkdir(w64_userdir, 0777);
     setenv("DXVK_STATE_CACHE_PATH", w64_userdir, 0);
     setenv("DXVK_LOG_PATH", w64_userdir, 0);
     {
-        const char *mcache_env = getenv("RE2_MESA_CACHE_DIR");
+        const char *mcache_env = getenv("DMC5_MESA_CACHE_DIR");
         char mcache[1200];
         if (mcache_env && *mcache_env)
             snprintf(mcache, sizeof mcache, "%s", mcache_env);
@@ -756,11 +756,11 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     if (chdir(w64_gamedir)) {}
 
     /* Load selected Vulkan driver (Auto Adreno-6xx Turnip / System / Custom user .zip/.so) BEFORE DXVK init. */
-    const char *vk_tmp = getenv("RE2_VK_TEMP_DIR");
+    const char *vk_tmp = getenv("DMC5_VK_TEMP_DIR");
     re2LoadCustomVulkanDriver(vk_tmp ? vk_tmp : w64_userdir);
 
     /* Dynamically load selected DXVK backend (1.9.2 or 2.6.9-gplall) with automatic fallback. */
-    const char *dxvk_req = getenv("RE2_DXVK_BACKEND");
+    const char *dxvk_req = getenv("DMC5_DXVK_BACKEND");
     if (hp_dxvk_load_backend(dxvk_req, w64_userdir, re2GetVulkanInstanceProcAddr()) != 0) {
         w64_log("[android] FATAL: failed to load any DXVK backend");
         return 1;
@@ -777,7 +777,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
      *   gpl_async (default) = GPL + Async (best stutter elimination on Vulkan 1.3 + GPL drivers)
      *   async               = Pure Async (GPL disabled; useful on drivers where GPL hitches)
      *   off                 = Synchronous (zero pop-in, relies on shader/pipeline cache) */
-    const char *async_mode = getenv("RE2_DXVK_ASYNC");
+    const char *async_mode = getenv("DMC5_DXVK_ASYNC");
     if (!async_mode || !*async_mode) async_mode = "gpl_async";
     int async_on = (strcmp(async_mode, "off") != 0);
     int gpl_on = (strcmp(async_mode, "async") != 0);
@@ -845,12 +845,12 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 
     /* Load initial rumble mode and mouse sensitivity from launcher env vars. */
     {
-        const char *rm = getenv("RE2_RUMBLE_MODE");
+        const char *rm = getenv("DMC5_RUMBLE_MODE");
         if (rm && *rm) {
             int m = atoi(rm);
             if (m >= 0 && m <= 3) __atomic_store_n(&g_rumble_mode, m, __ATOMIC_RELAXED);
         }
-        const char *ms = getenv("RE2_MOUSE_SENS");
+        const char *ms = getenv("DMC5_MOUSE_SENS");
         if (ms && *ms) {
             float s = (float)atof(ms);
             if (s >= 0.2f && s <= 4.0f) g_mouse_sens = s;
@@ -863,15 +863,15 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
             getenv("W64_VRAM_MB") && *getenv("W64_VRAM_MB") ? getenv("W64_VRAM_MB") : "auto",
             __atomic_load_n(&g_rumble_mode, __ATOMIC_RELAXED));
     w64_log("[diag] %s", re2GetVulkanDriverSummary());
-    w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | FrameQ: %d | TbdrSafe: %s | CPU: %s | Shaders: %s | Interlaced: %s | Telemetry: %s | GpuProf: %s | HUD: %s | Turbo: %s | JIT: re2jit-v4",
+    w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | FrameQ: %d | TbdrSafe: %s | CPU: %s | Shaders: %s | Interlaced: %s | Telemetry: %s | GpuProf: %s | HUD: %s | Turbo: %s | JIT: dmc5jit-v4",
             g_sw, g_sh, preset, fps_cap, frame_q, tbdr_safe ? "on" : "off",
             getenv("W64_NCPU") && *getenv("W64_NCPU") ? getenv("W64_NCPU") : "auto",
             getenv("HP_DXVK_ASYNC_THREADS") && *getenv("HP_DXVK_ASYNC_THREADS") ? getenv("HP_DXVK_ASYNC_THREADS") : "2",
-            (getenv("HP_RE2_INTERLACED") && *getenv("HP_RE2_INTERLACED")) ? (atoi(getenv("HP_RE2_INTERLACED")) ? "on" : "off") : "auto",
+            (getenv("HP_DMC5_INTERLACED") && *getenv("HP_DMC5_INTERLACED")) ? (atoi(getenv("HP_DMC5_INTERLACED")) ? "on" : "off") : "auto",
             (getenv("W64_PROF") && atoi(getenv("W64_PROF")) != 0) ? "on" : "off",
             (getenv("HP_GPU_PROF") && atoi(getenv("HP_GPU_PROF")) != 0) ? "on" : "off",
             (getenv("DXVK_HUD") && *getenv("DXVK_HUD")) ? getenv("DXVK_HUD") : "off",
-            (getenv("RE2_ADRENO_TURBO") && atoi(getenv("RE2_ADRENO_TURBO")) != 0) ? "on" : "off");
+            (getenv("DMC5_ADRENO_TURBO") && atoi(getenv("DMC5_ADRENO_TURBO")) != 0) ? "on" : "off");
     w64_log("[diag] Game: %s | User: %s | Saves: %s", w64_gamedir, w64_userdir,
             getenv("W64_SAVEDIR") ? getenv("W64_SAVEDIR") : "(default)");
     {
@@ -879,7 +879,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         snprintf(diagp, sizeof diagp, "%s/last_diag.txt", w64_userdir);
         FILE *df = fopen(diagp, "w");
         if (df) {
-            fprintf(df, "GPU: %s\n%s\nRender: %dx%d | Preset: %s | FPS: %d | JIT: re2jit-v4\n",
+            fprintf(df, "GPU: %s\n%s\nRender: %dx%d | Preset: %s | FPS: %d | JIT: dmc5jit-v4\n",
                     re2GetDetectedGpu(), re2GetVulkanDriverSummary(), g_sw, g_sh, preset, fps_cap);
             fclose(df);
         }

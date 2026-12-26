@@ -31,7 +31,7 @@ Eine Clean-Room-Rekompilierung (x86-64 → ARM64) von **RE Engine (2019)** (PC-S
 ## Architektur & Features
 - **On-Device Cranelift ARM64 Lazy JIT (`jit/`, `re2jit-v4`):** `iced-x86`-Decoder + Cranelift-`0.138`-ARM64-Backend mit automatischem Splitting für RE-Engine-Megafunktionen (`MAX_INSNS = 4096`), voller `XMM0–XMM15`-NEON-Vektorisierung, Inline-`LOCK`/Atomics, fusionierten `CMP`/`TEST`-Sprüngen, standardmäßig aktivierter ARM64-x86-TSO-Speicherordnung (`SE64_JIT_TSO=3`), Per-Thread-L1-`CodeTable`-Cache, W^X-4-MiB-Slabs, Win64-SEH, Cross-Frame-`setjmp`/`longjmp` und persistentem Disk-Cache (inkl. automatischer Bereinigung alter Cache-Versionen).
 - **Direct3D 11 → Vulkan (`gfx/dxvk/`, `gfx/hp_d3d11.cpp`):** DXVK-Native `1.9.2b` mit Mobil-TBDR-Optimierungen (`VK_ATTACHMENT_STORE_OP_NONE` für Read-Only-Depth, opakes Fullscreen-`LOAD_OP_DONT_CARE`, Subpass-Dependency-Optimierung, `NO_ROBUST`/`NO_INVPOS`, `d3d11.floatControls = False`, `d3d11.relaxedBarriers = True`, `dxgi.maxFrameLatency = 3`, monotoner `30/60-FPS`-Präzisions-Pacer, Adreno-UMA-Fallback, Mega-Compute-Guard, Zero-Copy-`ID3D11DeviceContext`-Fastpaths, `libadrenotools` mit Auto-Turnip 26 für Adreno 6xx & Legacy-Vulkan-`< 1.3`-Adreno-7xx, System-Vulkan für Adreno 7xx `>= 1.3`/8xx & Mali sowie Import eigener `.zip`/`.so`-Treiber).
-- **Win64-Runtime (`runtime/src/`):** Big.LITTLE-Performance-Core-Erkennung (`w64_reported_cpus()`), lock-free Atomic+Futex-SRW-Locks, `H_EVENT` und rekursive `CRITICAL_SECTION`, echte Per-Thread-Win32-Message-Queues (`PostThreadMessageW`), echte `re2_config.ini`-INI-Persistenz (`game_overlay/` COW mit `DirectX11`-Guard), RAM-abhängige `SetupDi`/`D3DKMT`-VRAM-Meldung (`8,00 GB` ab 12 GB / `3,00 GB` auf 8 GB), WASAPI 48 kHz Stereo-Float → SDL3 AAudio, natives XInput-Gamepad + RE2-Touch-Overlay und asynchrone Offline-Spielstände (`ISteamRemoteStorage014`) unter `Android/media/ch.plum.re2recomp/saves/`.
+- **Win64-Runtime (`runtime/src/`):** Big.LITTLE-Performance-Core-Erkennung (`w64_reported_cpus()`), lock-free Atomic+Futex-SRW-Locks, `H_EVENT` und rekursive `CRITICAL_SECTION`, echte Per-Thread-Win32-Message-Queues (`PostThreadMessageW`), echte `re2_config.ini`-INI-Persistenz (`game_overlay/` COW mit `DirectX11`-Guard), RAM-abhängige `SetupDi`/`D3DKMT`-VRAM-Meldung (`8,00 GB` ab 12 GB / `3,00 GB` auf 8 GB), WASAPI 48 kHz Stereo-Float → SDL3 AAudio, natives XInput-Gamepad + RE2-Touch-Overlay und asynchrone Offline-Spielstände (`ISteamRemoteStorage014`) unter `Android/media/ch.plum.dmc5recomp/saves/`.
 - **Speicher, Presets & Lifecycle:** Automatische SD-Karten-Erkennung (`getExternalFilesDirs`) für das ~23,5 GB große `re_chunk_000.pak`, Ordner- & ZIP64-Import im zweisprachigen Launcher (EN/DE), Presets (`Niedrig / Ausgewogen / Hoch`), Skalierung (`540p / 720p / 900p / Nativ`), isolierter `:game`-Prozess für saubere Neustarts ohne Force-Stop und 1-Tap-Diagnose-Log-Kopie.
 
 ## Benötigte PC-Dateien
@@ -52,11 +52,11 @@ Kompiliert alle `.pdata`-Funktionen deiner legal erworbenen `re2.exe` (~314.000 
 
 ```sh
 # Portables ARMv8-A AOT (läuft auf jedem ARM64-Android-Gerät):
-./build.sh --aot "/pfad/zu/RE-Engine-2019-PC-Folder"
+./build.sh --aot "/pfad/zu/DMC5-PC-Folder"
 # Kurzform (Ordner, ZIP oder re2.exe):
-./build.sh "/pfad/zu/RE-Engine-2019-PC-Folder"
+./build.sh "/pfad/zu/DMC5-PC-Folder"
 
 # Optional: ARMv8.1+ LSE/FP16/DotProd für moderne Snapdragon 8 Gen 1/2/3/Elite aktivieren:
-./build.sh --aot "/pfad/zu/RE-Engine-2019-PC-Folder" --caps 7
+./build.sh --aot "/pfad/zu/DMC5-PC-Folder" --caps 7
 ```
 Erzeugt eine 16-KiB-ausgerichtete, v2+v3-signierte persönliche APK unter `out/ProjectNemesis-Android-AOT-<version>.apk` inkl. `out/SHA256SUMS.txt`. Temporäre `assets/aot/`-Dateien werden bei Build-Ende automatisch gelöscht, sodass der Checkout 100 % Clean-Room bleibt (`python3 tools/audit_clean_tree.py`).

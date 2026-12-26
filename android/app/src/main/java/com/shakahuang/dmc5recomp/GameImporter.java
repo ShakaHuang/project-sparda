@@ -1,4 +1,4 @@
-package ch.plum.re2recomp;
+package com.shakahuang.dmc5recomp;
 
 import android.content.ContentResolver;
 import android.content.Context;

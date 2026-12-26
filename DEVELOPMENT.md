@@ -1,4 +1,4 @@
-# Project Raccoon — development
+# Project Sparda — development
 
 For installation, see the [README](README.md).
 
@@ -37,7 +37,7 @@ Record the repository and dependency revisions, build mode, APK identity, device
 - `gfx/` — graphics bridge and DXVK preparation.
 - `tools/` — build and dependency scripts.
 - [Port status and verification ledger](port/RECOMP_STATUS.md) — historical upstream results; verify the title and version before applying a benchmark to this fork.
-- [Changelog](CHANGELOG.md) — historical version notes; [releases](https://github.com/XHYN-PH/project-raccoon/releases) document current public builds.
+- [Changelog](CHANGELOG.md) — historical version notes; [releases](https://github.com/ShakaHuang/project-sparda/releases) document current public builds.
 - [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 Upstream runtime and original port work: [zwaetschge](https://github.com/zwaetschge).

@@ -1,10 +1,10 @@
-// Custom Vulkan driver loader via libadrenotools (BSD-2-Clause) for Project Raccoon (RE Engine 2019).
+// Custom Vulkan driver loader via libadrenotools (BSD-2-Clause) for Project Sparda (RE Engine 2019).
 // Supports:
-//   - RE2_VK_DRIVER=auto   : Auto-select bundled Mesa Turnip ONLY on Adreno 6xx; System Vulkan on
+//   - DMC5_VK_DRIVER=auto   : Auto-select bundled Mesa Turnip ONLY on Adreno 6xx; System Vulkan on
 //                            Adreno 7xx/8xx and Mali/Immortalis/Xclipse.
-//   - RE2_VK_DRIVER=turnip : Force bundled Mesa Turnip (libvulkan_turnip.so).
-//   - RE2_VK_DRIVER=system : Force stock System Vulkan driver.
-//   - RE2_VK_DRIVER_DIR + RE2_VK_DRIVER_LIB : Load user-imported custom Vulkan driver (.zip/.so)
+//   - DMC5_VK_DRIVER=turnip : Force bundled Mesa Turnip (libvulkan_turnip.so).
+//   - DMC5_VK_DRIVER=system : Force stock System Vulkan driver.
+//   - DMC5_VK_DRIVER_DIR + DMC5_VK_DRIVER_LIB : Load user-imported custom Vulkan driver (.zip/.so)
 //                            via libadrenotools with safe automatic fallback to System Vulkan.
 //
 // Two-stage SELinux-safe GPU detection: /sys/class/kgsl/kgsl-3d0/gpu_model with fallback through
@@ -17,7 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#ifdef RE2_ADRENOTOOLS
+#ifdef DMC5_ADRENOTOOLS
 #include <adrenotools/driver.h>
 #include <vulkan/vulkan.h>
 #endif
@@ -35,7 +35,7 @@ static void setSummary(const char* fmt, const char* a, const char* b = "", const
     __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "%s", g_vk_summary);
 }
 
-#ifdef RE2_ADRENOTOOLS
+#ifdef DMC5_ADRENOTOOLS
 static bool probeVulkanDriverHasAdapter(void* gipaRaw, std::string* outName = nullptr) {
     auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(gipaRaw);
     if (!gipa) return false;
@@ -137,8 +137,8 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 #endif
 
 extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
-#ifdef RE2_ADRENOTOOLS
-    const char* turboEnv = std::getenv("RE2_ADRENO_TURBO");
+#ifdef DMC5_ADRENOTOOLS
+    const char* turboEnv = std::getenv("DMC5_ADRENO_TURBO");
     if (turboEnv && std::atoi(turboEnv) != 0) {
         adrenotools_set_turbo(true);
         __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "Adreno turbo clocks enabled (adrenotools_set_turbo)");
@@ -157,16 +157,16 @@ extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
     hooks.resize(slash + 1);
 
     std::string drvDir, drvLib;
-    const char* extDir = std::getenv("RE2_VK_DRIVER_DIR");
-    const char* extLib = std::getenv("RE2_VK_DRIVER_LIB");
-    const char* extName = std::getenv("RE2_VK_DRIVER_NAME");
+    const char* extDir = std::getenv("DMC5_VK_DRIVER_DIR");
+    const char* extLib = std::getenv("DMC5_VK_DRIVER_LIB");
+    const char* extName = std::getenv("DMC5_VK_DRIVER_NAME");
     bool isCustom = (extDir && *extDir && extLib && *extLib);
 
     if (isCustom) {
         drvDir = extDir;
         drvLib = extLib;
     } else {
-        const char* mode = std::getenv("RE2_VK_DRIVER");
+        const char* mode = std::getenv("DMC5_VK_DRIVER");
         if (!mode || !*mode) mode = "auto";
         if (std::strcmp(mode, "system") == 0) {
             setSummary("Vulkan driver: System (manual, gpu='%s')", detectedGpu.c_str());

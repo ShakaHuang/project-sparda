@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-const RE2_BASE: u64 = 0x14000_0000;
+const DMC5_BASE: u64 = 0x14000_0000;
 
 fn rd16(b: &[u8], off: usize) -> u16 {
     u16::from_le_bytes(b[off..off + 2].try_into().unwrap())
@@ -175,7 +175,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
         eprintln!(
-            "Usage: {} <RE2_game_dir_or_DevilMayCry5.exe> <out_dir> [--jobs N] [--caps 0..7] [--tso 0..3] [--limit N]",
+            "Usage: {} <DMC5_game_dir_or_DevilMayCry5.exe> <out_dir> [--jobs N] [--caps 0..7] [--tso 0..3] [--limit N]",
             args[0]
         );
         std::process::exit(2);
@@ -229,12 +229,12 @@ fn main() {
     };
 
     let t0 = Instant::now();
-    let (img, pe_sha16, entry_va) = map_pe64(&exe_path, RE2_BASE).unwrap_or_else(|e| {
+    let (img, pe_sha16, entry_va) = map_pe64(&exe_path, DMC5_BASE).unwrap_or_else(|e| {
         eprintln!("[re2-aot] ERROR: {e}");
         std::process::exit(1);
     });
     let pe_size = img.len() as u64;
-    let pe = unsafe { MappedPe::from_memory(RE2_BASE, img.as_ptr(), img.len()) };
+    let pe = unsafe { MappedPe::from_memory(DMC5_BASE, img.as_ptr(), img.len()) };
 
     let mut target_set: BTreeSet<u64> = BTreeSet::new();
     for &(lo, _) in &pe.pdata {

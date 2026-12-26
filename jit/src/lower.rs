@@ -3664,7 +3664,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     return Ok(ended);
                 }
                 // Fail-closed runtime stop with exact PC & mnemonic ID (no silent miscompilation).
-                if std::env::var_os("RE2_JIT_VERBOSE").is_some() {
+                if std::env::var_os("DMC5_JIT_VERBOSE").is_some() {
                     let mut fmt = IntelFormatter::new();
                     let mut text = String::new();
                     fmt.format(ins, &mut text);

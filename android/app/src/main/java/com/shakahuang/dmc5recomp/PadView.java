@@ -1,4 +1,4 @@
-package ch.plum.re2recomp;
+package com.shakahuang.dmc5recomp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -345,8 +345,8 @@ public class PadView extends View {
             int fps10 = 0;
             String dxvk = "";
             try {
-                fps10 = Re2Activity.nativeGetFpsTenths();
-                dxvk = Re2Activity.nativeGetDxvkName();
+                fps10 = Dmc5Activity.nativeGetFpsTenths();
+                dxvk = Dmc5Activity.nativeGetDxvkName();
             } catch (Throwable ignored) { }
             String label = String.format(Locale.US, "%.1f FPS · DXVK %s", fps10 / 10.0f, dxvk != null ? dxvk : "?");
             float tw = smallText.measureText(label);
@@ -439,7 +439,7 @@ public class PadView extends View {
         cv.drawRoundRect(drawerRect, 20, 20, stroke);
 
         String dxvk = "";
-        try { dxvk = Re2Activity.nativeGetDxvkName(); } catch (Throwable ignored) { }
+        try { dxvk = Dmc5Activity.nativeGetDxvkName(); } catch (Throwable ignored) { }
         float u = Math.min(viewW, viewH) / 12f;
         leftText.setColor(Color.rgb(236, 92, 94));
         cv.drawText("Quick Settings  ·  DXVK " + dxvk, drawerRect.left + u * 0.4f, drawerRect.top + u * 0.72f, leftText);
@@ -510,12 +510,12 @@ public class PadView extends View {
             case 4: /* Mouse / Look Sensitivity */
                 mouseSens = nextStep(mouseSens, SENS_STEPS);
                 prefs.edit().putFloat(Launcher.PREF_MOUSE_SENS, mouseSens).apply();
-                try { Re2Activity.nativeSetMouseSens(mouseSens); } catch (Throwable ignored) { }
+                try { Dmc5Activity.nativeSetMouseSens(mouseSens); } catch (Throwable ignored) { }
                 break;
             case 5: /* Rumble Mode */
                 rumbleMode = (rumbleMode == 3) ? 1 : (rumbleMode == 1) ? 2 : (rumbleMode == 2) ? 0 : 3;
                 prefs.edit().putInt(Launcher.PREF_RUMBLE, rumbleMode).apply();
-                try { Re2Activity.nativeSetRumbleMode(rumbleMode); } catch (Throwable ignored) { }
+                try { Dmc5Activity.nativeSetRumbleMode(rumbleMode); } catch (Throwable ignored) { }
                 break;
             case 6: /* FPS Overlay */
                 showFpsOverlay = !showFpsOverlay;
@@ -561,15 +561,15 @@ public class PadView extends View {
         if (diff == 0) return;
         lastMouseBtns = cur;
         if ((diff & MotionEvent.BUTTON_PRIMARY) != 0)
-            Re2Activity.nativeMouseButton(1, (cur & MotionEvent.BUTTON_PRIMARY) != 0);
+            Dmc5Activity.nativeMouseButton(1, (cur & MotionEvent.BUTTON_PRIMARY) != 0);
         if ((diff & MotionEvent.BUTTON_SECONDARY) != 0)
-            Re2Activity.nativeMouseButton(2, (cur & MotionEvent.BUTTON_SECONDARY) != 0);
+            Dmc5Activity.nativeMouseButton(2, (cur & MotionEvent.BUTTON_SECONDARY) != 0);
         if ((diff & MotionEvent.BUTTON_TERTIARY) != 0)
-            Re2Activity.nativeMouseButton(3, (cur & MotionEvent.BUTTON_TERTIARY) != 0);
+            Dmc5Activity.nativeMouseButton(3, (cur & MotionEvent.BUTTON_TERTIARY) != 0);
         if ((diff & MotionEvent.BUTTON_BACK) != 0)
-            Re2Activity.nativeMouseButton(4, (cur & MotionEvent.BUTTON_BACK) != 0);
+            Dmc5Activity.nativeMouseButton(4, (cur & MotionEvent.BUTTON_BACK) != 0);
         if ((diff & MotionEvent.BUTTON_FORWARD) != 0)
-            Re2Activity.nativeMouseButton(5, (cur & MotionEvent.BUTTON_FORWARD) != 0);
+            Dmc5Activity.nativeMouseButton(5, (cur & MotionEvent.BUTTON_FORWARD) != 0);
     }
 
     public boolean handleCapturedPointerEvent(MotionEvent e) {
@@ -578,7 +578,7 @@ public class PadView extends View {
         case MotionEvent.ACTION_MOVE:
         case MotionEvent.ACTION_HOVER_MOVE: {
             float dx = e.getX(), dy = e.getY();
-            if (dx != 0f || dy != 0f) Re2Activity.nativeMouseMove(dx, dy, true);
+            if (dx != 0f || dy != 0f) Dmc5Activity.nativeMouseMove(dx, dy, true);
             syncMouseButtons(e.getButtonState());
             return true;
         }
@@ -591,7 +591,7 @@ public class PadView extends View {
         }
         case MotionEvent.ACTION_SCROLL: {
             float v = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
-            if (v != 0f) Re2Activity.nativeMouseWheel(Math.round(v * 120f));
+            if (v != 0f) Dmc5Activity.nativeMouseWheel(Math.round(v * 120f));
             return true;
         }
         default:
@@ -612,12 +612,12 @@ public class PadView extends View {
                     nx = e.getX() / Math.max(1, getWidth());
                     ny = e.getY() / Math.max(1, getHeight());
                 }
-                Re2Activity.nativeMouseMove(nx, ny, false);
+                Dmc5Activity.nativeMouseMove(nx, ny, false);
                 return true;
             }
             if (a == MotionEvent.ACTION_SCROLL) {
                 float v = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
-                if (v != 0f) Re2Activity.nativeMouseWheel(Math.round(v * 120f));
+                if (v != 0f) Dmc5Activity.nativeMouseWheel(Math.round(v * 120f));
                 return true;
             }
             if (a == MotionEvent.ACTION_BUTTON_PRESS || a == MotionEvent.ACTION_BUTTON_RELEASE) {
@@ -653,7 +653,7 @@ public class PadView extends View {
             } else if (a == MotionEvent.ACTION_MOVE) {
                 float nx = e.getX() / Math.max(1, getWidth());
                 float ny = e.getY() / Math.max(1, getHeight());
-                Re2Activity.nativeMouseMove(nx, ny, false);
+                Dmc5Activity.nativeMouseMove(nx, ny, false);
                 syncMouseButtons(e.getButtonState());
             } else if (a == MotionEvent.ACTION_CANCEL) {
                 syncMouseButtons(0);
@@ -769,7 +769,7 @@ public class PadView extends View {
                             nx = tx / Math.max(1, getWidth());
                             ny = ty / Math.max(1, getHeight());
                         }
-                        Re2Activity.nativeTap(nx, ny);
+                        Dmc5Activity.nativeTap(nx, ny);
                     }
                 }
                 if (h >= 0) held &= ~btns[h].bits;
@@ -798,7 +798,7 @@ public class PadView extends View {
                 if (dx != rx || -dy != ry) { rx = dx; ry = -dy; padChanged = true; }
             } else if (h == -2) {
                 if (Math.hypot(x - rsX0, y - rsY0) > Math.max(stickR * 0.15f, 12f)) rsMoved = true;
-                if (rsMoved) Re2Activity.nativeLook((x - lookX) * LOOK_GAIN / getWidth(), (y - lookY) * LOOK_GAIN / getHeight());
+                if (rsMoved) Dmc5Activity.nativeLook((x - lookX) * LOOK_GAIN / getWidth(), (y - lookY) * LOOK_GAIN / getHeight());
                 lookX = x; lookY = y;
             }
         }
@@ -808,7 +808,7 @@ public class PadView extends View {
     private void release() { owner.clear(); held = 0; lx = ly = rx = ry = 0; send(); }
 
     private void send() {
-        Re2Activity.nativeSetPad(held & 0xFFFF, (held & LT) != 0 ? 255 : 0, (held & RT) != 0 ? 255 : 0,
+        Dmc5Activity.nativeSetPad(held & 0xFFFF, (held & LT) != 0 ? 255 : 0, (held & RT) != 0 ? 255 : 0,
                 (int) (lx * 32767), (int) (ly * 32767), (int) (rx * 32767), (int) (ry * 32767));
         invalidate();
     }

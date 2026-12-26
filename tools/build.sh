@@ -14,7 +14,7 @@ while [ $# -gt 0 ]; do
     --lazy)
       MODE="lazy"; shift ;;
     --aot)
-      MODE="aot"; GAME=${2:?--aot requires a path to your RE2 folder, ZIP, or DevilMayCry5.exe}; shift 2 ;;
+      MODE="aot"; GAME=${2:?--aot requires a path to your DMC5 folder, ZIP, or DevilMayCry5.exe}; shift 2 ;;
     --caps|--tso|--limit|--jobs)
       EXTRA_AOT_ARGS="$EXTRA_AOT_ARGS $1 ${2:?$1 requires a value}"; shift 2 ;;
     *)
@@ -119,17 +119,17 @@ if [ ! -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png ] || [ ! -f do
 fi
 
 echo "== 7/7 build, 16-KiB zipalign & v2+v3 sign APK (no v4 .idsig)"
-if [ -z "$RE2_KEYSTORE" ]; then
+if [ -z "$DMC5_KEYSTORE" ]; then
   KS="$ROOT/work/release.keystore"
   mkdir -p "$ROOT/work"
   if [ ! -f "$KS" ]; then
     keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
-      -alias re2recomp -keyalg RSA -keysize 2048 -validity 10000 \
+      -alias dmc5recomp -keyalg RSA -keysize 2048 -validity 10000 \
       -dname "CN=RE2RecompAndroid, O=LocalBuild" >/dev/null 2>&1
   fi
-  export RE2_KEYSTORE="$KS" RE2_KEYSTORE_PASSWORD=android RE2_KEY_ALIAS=re2recomp RE2_KEY_PASSWORD=android
+  export DMC5_KEYSTORE="$KS" DMC5_KEYSTORE_PASSWORD=android DMC5_KEY_ALIAS=dmc5recomp DMC5_KEY_PASSWORD=android
 fi
-export RE2_LAZY_JIT=1
+export DMC5_LAZY_JIT=1
 echo "sdk.dir=$SDK" > android/local.properties
 (cd android && sh ./gradlew -q --no-daemon assembleRelease)
 VER=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)
@@ -142,8 +142,8 @@ else
   OUT="out/ProjectSparda-Android-Lazy-$VER.apk"
 fi
 "$BT/zipalign" -f -P 16 4 "$RAW" "$ALIGNED"
-"$BT/apksigner" sign --ks "$RE2_KEYSTORE" --ks-pass "pass:$RE2_KEYSTORE_PASSWORD" \
-  --ks-key-alias "$RE2_KEY_ALIAS" --key-pass "pass:$RE2_KEY_PASSWORD" \
+"$BT/apksigner" sign --ks "$DMC5_KEYSTORE" --ks-pass "pass:$DMC5_KEYSTORE_PASSWORD" \
+  --ks-key-alias "$DMC5_KEY_ALIAS" --key-pass "pass:$DMC5_KEY_PASSWORD" \
   --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
   --out "$OUT" "$ALIGNED"
 rm -f "$OUT.idsig" "$ALIGNED"

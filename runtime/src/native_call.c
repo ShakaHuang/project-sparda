@@ -59,9 +59,9 @@ static void host_adpf_report_frame(int64_t actual_ns, int64_t target_ns)
     if (actual_ns <= 0 || target_ns <= 0) return;
     if (__builtin_expect(!g_adpf_init, 0)) {
         g_adpf_init = 1;
-        const char *en = getenv("RE2_ADPF");
+        const char *en = getenv("DMC5_ADPF");
         if (en && *en && atoi(en) == 0) {
-            w64_log("[adpf] disabled via RE2_ADPF=0");
+            w64_log("[adpf] disabled via DMC5_ADPF=0");
             return;
         }
         void *lib = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);

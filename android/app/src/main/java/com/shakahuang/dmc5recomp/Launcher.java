@@ -1,4 +1,4 @@
-package ch.plum.re2recomp;
+package com.shakahuang.dmc5recomp;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -32,13 +33,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Start screen for Project Raccoon (RE Engine 2019): locates or imports PC game data
+ * Start screen for Project Sparda (RE Engine 2019): locates or imports PC game data
  * (including removable SD cards via getExternalFilesDirs), manages Vulkan drivers
  * (Auto / Bundled Turnip / System / Custom .zip/.so), saves, presets, and launches the game.
  */
 public class Launcher extends Activity {
     private static final int PICK_FOLDER = 1, PICK_PACK = 2, PICK_DRIVER = 3, EXPORT_LOG = 4;
-    static final String PREFS = "re2recomp";
+    static final String PREFS = "dmc5recomp";
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | 1080 | native
     static final String PREF_PRESET = "gfx_preset"; // low | balanced | high
     static final String PREF_FPS = "fps_cap";      // 30 | 48 | 60
@@ -350,11 +351,11 @@ public class Launcher extends Activity {
 
     private void appendDiagnosticHeader(StringBuilder sb) {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        sb.append("=== Resident Evil 2 (Project Raccoon) Diagnostic Header ===\n");
-        boolean hasAot = Re2Activity.hasBundledAot(this);
+        sb.append("=== Devil May Cry 5 Diagnostic Header ===\n");
+        boolean hasAot = Dmc5Activity.hasBundledAot(this);
         sb.append("App: v").append(BuildConfig.VERSION_NAME)
           .append(" (code ").append(BuildConfig.VERSION_CODE)
-          .append(hasAot ? ", ARM64 AOT + Lazy JIT re2jit-v4" : (BuildConfig.LAZY_JIT ? ", Lazy JIT re2jit-v4" : ", AOT")).append(")\n");
+          .append(hasAot ? ", ARM64 AOT + Lazy JIT dmc5jit-v4" : (BuildConfig.LAZY_JIT ? ", Lazy JIT dmc5jit-v4" : ", AOT")).append(")\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
           .append(" (Android ").append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT);
         if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != null && !Build.SOC_MODEL.isEmpty()) {
@@ -515,7 +516,7 @@ public class Launcher extends Activity {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_TITLE, "re2-log-" + ts + ".txt");
+        i.putExtra(Intent.EXTRA_TITLE, "dmc5-log-" + ts + ".txt");
         try {
             startActivityForResult(i, EXPORT_LOG);
         } catch (Exception e) {
@@ -537,7 +538,7 @@ public class Launcher extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(28), dp(22), dp(28), dp(22));
-        col.setBackgroundColor(Color.rgb(18, 14, 16));
+        col.setBackgroundColor(Color.rgb(10, 10, 14));
 
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
@@ -547,19 +548,19 @@ public class Launcher extends Activity {
         col.addView(title);
 
         TextView credit = new TextView(this);
-        credit.setText("Modified and Enhanced by XHYN_PH");
+        credit.setText("Modified and Enhanced by Shaka Huang");
         credit.setTextColor(Color.rgb(236, 132, 134));
         credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         credit.setPaintFlags(credit.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         credit.setPadding(0, dp(2), 0, dp(4));
         credit.setOnClickListener(v -> {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/@xhyn_ph"))); }
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(""))); }
             catch (Throwable ignored) { }
         });
         col.addView(credit);
 
         TextView sub = new TextView(this);
-        sub.setText(getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME));
+        sub.setText(getString((!BuildConfig.LAZY_JIT || Dmc5Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME));
         sub.setTextColor(Color.rgb(182, 174, 170));
         sub.setPadding(0, 0, 0, dp(14));
         col.addView(sub);
@@ -846,12 +847,40 @@ public class Launcher extends Activity {
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.rgb(18, 14, 16));
+        sv.setBackgroundColor(Color.rgb(10, 10, 14));
         sv.addView(col);
+        styleButtons(col);
         setContentView(sv);
         refresh();
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
+        }
+    }
+
+
+    private void styleButtons(View v) {
+        if (v instanceof Button) {
+            Button b = (Button) v;
+            boolean isPlay = (b == play);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(14));
+            bg.setColor(isPlay ? Color.rgb(190, 30, 40) : Color.rgb(26, 26, 34));
+            bg.setStroke(dp(1), isPlay ? Color.rgb(230, 70, 80) : Color.rgb(52, 52, 66));
+            b.setBackground(bg);
+            b.setTextColor(Color.rgb(237, 237, 242));
+            b.setAllCaps(false);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, isPlay ? 16 : 13);
+            if (isPlay) b.setTypeface(Typeface.DEFAULT_BOLD);
+            b.setPadding(dp(6), dp(12), dp(6), dp(12));
+            ViewGroup.LayoutParams lp = b.getLayoutParams();
+            if (lp instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams ll = (LinearLayout.LayoutParams) lp;
+                ll.setMargins(dp(3), dp(3), dp(3), dp(3));
+                b.setLayoutParams(ll);
+            }
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) styleButtons(g.getChildAt(i));
         }
     }
 
@@ -870,7 +899,7 @@ public class Launcher extends Activity {
                 targetKind,
                 GameImporter.freeBytes(target) / 1e9,
                 target.getAbsolutePath(),
-                obb != null ? obb.getAbsolutePath() : "Android/obb/ch.plum.re2recomp",
+                obb != null ? obb.getAbsolutePath() : "Android/obb/com.shakahuang.dmc5recomp",
                 saveDir(this).getAbsolutePath(),
                 userDir(this).getAbsolutePath()));
 
@@ -936,7 +965,7 @@ public class Launcher extends Activity {
 
     private void startGame() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        Intent i = new Intent(this, Re2Activity.class);
+        Intent i = new Intent(this, Dmc5Activity.class);
         i.putExtra("game_dir", gameDir(this).getAbsolutePath());
         i.putExtra("user_dir", userDir(this).getAbsolutePath());
         i.putExtra("save_dir", saveDir(this).getAbsolutePath());
