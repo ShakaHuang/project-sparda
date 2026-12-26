@@ -43,6 +43,7 @@ jobs:
         run: |
           chmod +x build.sh tools/build.sh tools/build_android_so.sh tools/fetch_deps.sh
           ./build.sh --lazy
+          sudo chown -R "$(id -u):$(id -g)" out
           (cd out && sha256sum ProjectSparda-Android-Lazy-*.apk > SHA256SUMS.txt)
           ls -lh out/*.apk out/SHA256SUMS.txt
           cat out/SHA256SUMS.txt
