@@ -4,7 +4,7 @@
 
 use crate::cpu::*;
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, Ordering};
 
 // Optional NT hooks bound by nt_driver64.h at arming.
 pub static NT_TURN_ENTER: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
@@ -14,6 +14,7 @@ pub static NT_IMPORT_TABLE: AtomicPtr<SeImportEntry64> = AtomicPtr::new(core::pt
 pub static NT_IMPORT_COUNT: AtomicU32 = AtomicU32::new(0);
 pub static NT_EXIT_POLL: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 pub static NT_BRIDGE_FN: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+pub static GET_TID_TARGETS: [AtomicU64; 4] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 
 /// Direct NT JIT/kernel lookup callback registered by `lib.rs` (avoids circular init).
 pub static NT_DIRECT_LOOKUP: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
@@ -532,6 +533,16 @@ pub unsafe extern "C" fn se_jit_call_nt_guest(c: *mut SeCpu, target: u64, resume
     if cpu.call_depth >= cpu.call_limit {
         cpu.error = SE_STEPS;
         return SE_STEPS;
+    }
+    if target.wrapping_sub(0xE5E3_0000) < 0x8_0000 {
+        for t in &GET_TID_TARGETS {
+            if t.load(Ordering::Relaxed) == target {
+                let gs = cpu.gs_base;
+                cpu.r[0] = if gs != 0 { unsafe { core::ptr::read_unaligned((gs + 0x48) as *const u32) } as u64 } else { 0 };
+                cpu.rip = resume;
+                return SE_OK;
+            }
+        }
     }
     let new_rsp = cpu.r[4].wrapping_sub(8);
     cpu.r[4] = new_rsp;

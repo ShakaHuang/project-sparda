@@ -295,7 +295,7 @@ static inline int se_hle_fast(SeCpu *sc, uint64_t target)
     case W64_HLE_FAST_REL_SRW_X:   w64_srw_unlock_x_fast(sc->r[1]); break;
     case W64_HLE_FAST_WAKE_CV:     w64_wake_cv_fast(sc->r[1]); break;
     case W64_HLE_FAST_WAKE_ALL_CV: w64_wake_all_cv_fast(sc->r[1]); break;
-    case W64_HLE_FAST_GET_TID:     sc->r[0] = (uint32_t)w64_thread_id(); break;
+    case W64_HLE_FAST_GET_TID: sc->r[0] = sc->gs_base ? (uint32_t)rd64(sc->gs_base + TEB_TID) : 0; break; break;
     case W64_HLE_FAST_QPC:
         if (__builtin_expect(&g_w64_paused && g_w64_paused, 0))
             usleep(2000);

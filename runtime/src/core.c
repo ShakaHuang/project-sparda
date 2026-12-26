@@ -322,6 +322,7 @@ static uint8_t classify_hle_fast(const char *name)
     return W64_HLE_FAST_NONE;
 }
 
+extern __attribute__((weak)) void w64_jit_set_get_tid_target(uint64_t);
 uint32_t w64_import_slot(const char *dll, const char *name)
 {
     pthread_mutex_lock(&g_slot_mu);
@@ -330,6 +331,7 @@ uint32_t w64_import_slot(const char *dll, const char *name)
     g_slots[i].fn = w64_find(dll, name); g_slots[i].name = name; g_slots[i].dll = dll;
     uint8_t fk = (g_slots[i].fn && !w64_trace) ? classify_hle_fast(name) : W64_HLE_FAST_NONE;
     __atomic_store_n(&g_w64_hle_fast[i], fk, __ATOMIC_RELEASE);
+    if (fk == W64_HLE_FAST_GET_TID && w64_jit_set_get_tid_target) w64_jit_set_get_tid_target(HLE_SENTINEL(i));
     pthread_mutex_unlock(&g_slot_mu);
     return i;
 }

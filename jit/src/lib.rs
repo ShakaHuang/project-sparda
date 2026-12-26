@@ -148,6 +148,14 @@ pub unsafe extern "C" fn w64_jit_lookup_host_pc(host_pc: usize, off_out: *mut us
 pub unsafe extern "C" fn w64_jit_set_eh_hook(eh_call_fn: *mut c_void) {
     memory::EH_CALL_HOOK.store(eh_call_fn, Ordering::Release);
 }
+#[no_mangle]
+pub unsafe extern "C" fn w64_jit_set_get_tid_target(target: u64) {
+    for t in &memory::GET_TID_TARGETS {
+        if t.load(Ordering::Relaxed) == target { return; }
+        if t.compare_exchange(0, target, Ordering::AcqRel, Ordering::Relaxed).is_ok() { return; }
+    }
+}
+
 
 #[no_mangle]
 pub unsafe extern "C" fn w64_jit_init(
