@@ -40,6 +40,7 @@ import java.util.Locale;
 public class Launcher extends Activity {
     private static final int PICK_FOLDER = 1, PICK_PACK = 2, PICK_DRIVER = 3, EXPORT_LOG = 4;
     static final String PREFS = "dmc5recomp";
+    static final String PREF_GAME_DIR = "game_dir_path";
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | 1080 | native
     static final String PREF_PRESET = "gfx_preset"; // low | balanced | high
     static final String PREF_FPS = "fps_cap";      // 30 | 48 | 60
@@ -64,7 +65,10 @@ public class Launcher extends Activity {
 
     private TextView status, helpView;
     private ProgressBar bar;
-    private Button play, importBtn, packBtn, cancelBtn;
+    private Button play, importBtn, packBtn, cancelBtn, permBtn, chooseBtn;
+    private android.widget.ImageView bgView;
+    private LinearLayout[] pages;
+    private Button[] menuBtns;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn;
     private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn;
@@ -72,6 +76,12 @@ public class Launcher extends Activity {
     private GameImporter importer;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
+    static File dmc5Dir() {
+        return new File(Environment.getExternalStorageDirectory(), "DMC5");
+    }
+    static boolean hasAllFiles() {
+        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+    }
     /** All mounted app-specific game directories (internal + removable SD cards). */
     static List<File> allImportDirs(Activity a) {
         List<File> out = new ArrayList<>();
@@ -106,6 +116,7 @@ public class Launcher extends Activity {
 
     /** Preferred import destination: mounted volume with the most free space (prefers SD card for 23.5 GB PAK). */
     static File bestImportDir(Activity a) {
+        if (hasAllFiles()) { File d = dmc5Dir(); d.mkdirs(); return d; }
         List<File> dirs = allImportDirs(a);
         File best = dirs.get(0);
         long bestFree = GameImporter.freeBytes(best);
@@ -130,6 +141,11 @@ public class Launcher extends Activity {
 
     /** Locates installed game data across internal storage, removable SD card, and OBB dirs. */
     static File gameDir(Activity a) {
+        if (hasAllFiles()) {
+            String saved = a.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).getString(PREF_GAME_DIR, null);
+            if (saved != null && GameImporter.installed(new File(saved))) return new File(saved);
+            if (GameImporter.installed(dmc5Dir())) return dmc5Dir();
+        }
         for (File d : allImportDirs(a)) {
             if (GameImporter.installed(d)) return d;
         }
@@ -538,7 +554,7 @@ public class Launcher extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(28), dp(22), dp(28), dp(22));
-        col.setBackgroundColor(Color.rgb(10, 10, 14));
+        col.setBackgroundColor(Color.TRANSPARENT);
 
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
@@ -558,6 +574,17 @@ public class Launcher extends Activity {
             catch (Throwable ignored) { }
         });
         col.addView(credit);
+        TextView tg = new TextView(this);
+        tg.setText("Telegram: @shakahuangrecomp");
+        tg.setTextColor(Color.rgb(236, 132, 134));
+        tg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tg.setPaintFlags(tg.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        tg.setPadding(0, 0, 0, dp(4));
+        tg.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/shakahuangrecomp"))); }
+            catch (Throwable ignored) { }
+        });
+        col.addView(tg);
 
         TextView sub = new TextView(this);
         sub.setText(getString((!BuildConfig.LAZY_JIT || Dmc5Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME));
@@ -571,10 +598,60 @@ public class Launcher extends Activity {
         status.setPadding(0, 0, 0, dp(8));
         col.addView(status);
 
+        permBtn = new Button(this);
+        permBtn.setText("Grant All Files Access (folder DMC5)");
+        permBtn.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Throwable e) {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+                catch (Throwable ignored) { }
+            }
+        });
+        col.addView(permBtn);
+        chooseBtn = new Button(this);
+        chooseBtn.setText("Choose Game Folder");
+        chooseBtn.setOnClickListener(v -> {
+            if (!hasAllFiles()) { permBtn.performClick(); return; }
+            String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_GAME_DIR, null);
+            File start = saved != null && new File(saved).isDirectory() ? new File(saved)
+                    : Environment.getExternalStorageDirectory();
+            browseFolder(start);
+        });
+        col.addView(chooseBtn);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
         col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)));
+
+        String[] menuNames = {"PLAY", "DISPLAY", "DRIVER", "SETTINGS", "LOG"};
+        pages = new LinearLayout[menuNames.length];
+        menuBtns = new Button[menuNames.length];
+        LinearLayout menuRow = new LinearLayout(this);
+        menuRow.setOrientation(LinearLayout.HORIZONTAL);
+        menuRow.setPadding(0, dp(10), 0, dp(6));
+        for (int i = 0; i < menuNames.length; i++) {
+            final int idx = i;
+            Button mb = new Button(this);
+            mb.setText(menuNames[i]);
+            mb.setOnClickListener(v -> showPage(idx));
+            menuBtns[i] = mb;
+            menuRow.addView(mb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        col.addView(menuRow);
+        for (int i = 0; i < pages.length; i++) {
+            pages[i] = new LinearLayout(this);
+            pages[i].setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable panel = new GradientDrawable();
+            panel.setCornerRadius(dp(16));
+            panel.setColor(Color.argb(165, 8, 8, 12));
+            panel.setStroke(dp(1), Color.argb(120, 218, 56, 58));
+            pages[i].setBackground(panel);
+            pages[i].setPadding(dp(10), dp(10), dp(10), dp(10));
+            pages[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+            col.addView(pages[i]);
+        }
 
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
 
@@ -583,6 +660,10 @@ public class Launcher extends Activity {
         row.setPadding(0, dp(8), 0, 0);
         play = new Button(this);
         play.setText(R.string.btn_play);
+        play.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        play.setTypeface(Typeface.DEFAULT_BOLD);
+        play.setTextColor(Color.WHITE);
+        play.setBackgroundColor(Color.rgb(160, 24, 28));
         play.setOnClickListener(v -> startGame());
         importBtn = new Button(this);
         importBtn.setText(R.string.btn_import_folder);
@@ -598,7 +679,7 @@ public class Launcher extends Activity {
         row.addView(importBtn, wp);
         row.addView(packBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f));
         row.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        col.addView(row);
+        pages[0].addView(row);
 
         LinearLayout settingsRow1 = new LinearLayout(this);
         settingsRow1.setOrientation(LinearLayout.HORIZONTAL);
@@ -630,7 +711,7 @@ public class Launcher extends Activity {
         settingsRow1.addView(presetBtn, wp);
         settingsRow1.addView(resBtn, wp);
         settingsRow1.addView(fpsBtn, wp);
-        col.addView(settingsRow1);
+        pages[1].addView(settingsRow1);
 
         LinearLayout settingsRow2 = new LinearLayout(this);
         settingsRow2.setOrientation(LinearLayout.HORIZONTAL);
@@ -664,7 +745,7 @@ public class Launcher extends Activity {
         settingsRow2.addView(importDrvBtn, wp);
         settingsRow2.addView(removeDrvBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         settingsRow2.addView(touchBtn, wp);
-        col.addView(settingsRow2);
+        pages[2].addView(settingsRow2);
 
         LinearLayout settingsRow3 = new LinearLayout(this);
         settingsRow3.setOrientation(LinearLayout.HORIZONTAL);
@@ -690,7 +771,7 @@ public class Launcher extends Activity {
         settingsRow3.addView(hudBtn, wp);
         settingsRow3.addView(turboBtn, wp);
         settingsRow3.addView(perfLogBtn, wp);
-        col.addView(settingsRow3);
+        pages[3].addView(settingsRow3);
 
         LinearLayout settingsRow4 = new LinearLayout(this);
         settingsRow4.setOrientation(LinearLayout.HORIZONTAL);
@@ -722,7 +803,7 @@ public class Launcher extends Activity {
         settingsRow4.addView(cpuBtn, wp);
         settingsRow4.addView(shaderBtn, wp);
         settingsRow4.addView(aspectBtn, wp);
-        col.addView(settingsRow4);
+        pages[3].addView(settingsRow4);
 
         LinearLayout settingsRow5 = new LinearLayout(this);
         settingsRow5.setOrientation(LinearLayout.HORIZONTAL);
@@ -743,7 +824,7 @@ public class Launcher extends Activity {
         });
         settingsRow5.addView(interlacedBtn, wp);
         settingsRow5.addView(gpuProfBtn, wp);
-        col.addView(settingsRow5);
+        pages[1].addView(settingsRow5);
 
         LinearLayout settingsRow6 = new LinearLayout(this);
         settingsRow6.setOrientation(LinearLayout.HORIZONTAL);
@@ -764,7 +845,7 @@ public class Launcher extends Activity {
         });
         settingsRow6.addView(frameQueueBtn, wp);
         settingsRow6.addView(tbdrSafeBtn, wp);
-        col.addView(settingsRow6);
+        pages[2].addView(settingsRow6);
 
         LinearLayout settingsRow7 = new LinearLayout(this);
         settingsRow7.setOrientation(LinearLayout.HORIZONTAL);
@@ -806,7 +887,7 @@ public class Launcher extends Activity {
         settingsRow7.addView(asyncBtn, wp);
         settingsRow7.addView(vramBtn, wp);
         settingsRow7.addView(rumbleBtn, wp);
-        col.addView(settingsRow7);
+        pages[2].addView(settingsRow7);
         updateSettingButtons();
 
         LinearLayout toolsRow = new LinearLayout(this);
@@ -837,26 +918,71 @@ public class Launcher extends Activity {
         exportLogBtn.setText(R.string.btn_export_log);
         exportLogBtn.setOnClickListener(v -> exportRuntimeLog());
         toolsRow.addView(exportLogBtn, wp);
-        col.addView(toolsRow);
+        pages[4].addView(toolsRow);
 
         helpView = new TextView(this);
         helpView.setTextColor(Color.rgb(164, 156, 154));
         helpView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         helpView.setPadding(0, dp(14), 0, 0);
-        col.addView(helpView);
+        pages[4].addView(helpView);
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.rgb(10, 10, 14));
+        sv.setBackgroundColor(Color.TRANSPARENT);
         sv.addView(col);
         styleButtons(col);
-        setContentView(sv);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        bgView = new android.widget.ImageView(this);
+        bgView.setImageResource(R.drawable.bg_play);
+        bgView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        root.addView(bgView, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        View shade = new View(this);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.argb(215, 5, 5, 8), Color.argb(90, 5, 5, 8), Color.argb(150, 5, 5, 8)}));
+        root.addView(shade, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(sv);
+        setContentView(root);
+        bgView.setScaleX(1.12f); bgView.setScaleY(1.12f);
+        android.animation.ObjectAnimator zoom = android.animation.ObjectAnimator.ofFloat(bgView, "scaleX", 1.12f, 1.24f);
+        zoom.setDuration(14000);
+        zoom.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        zoom.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        zoom.start();
+        android.animation.ObjectAnimator zoomY = android.animation.ObjectAnimator.ofFloat(bgView, "scaleY", 1.12f, 1.24f);
+        zoomY.setDuration(14000);
+        zoomY.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        zoomY.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        zoomY.start();
+        showPage(0);
         refresh();
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
         }
     }
 
+
+    private void showPage(int idx) {
+        if (pages == null) return;
+        for (int i = 0; i < pages.length; i++) {
+            boolean sel = i == idx;
+            pages[i].setVisibility(sel ? View.VISIBLE : View.GONE);
+            if (sel) {
+                pages[i].setAlpha(0f);
+                pages[i].setTranslationX(dp(60));
+                pages[i].animate().alpha(1f).translationX(0).setDuration(280).start();
+            }
+            GradientDrawable mb = new GradientDrawable();
+            mb.setCornerRadius(dp(10));
+            mb.setColor(sel ? Color.rgb(170, 26, 34) : Color.argb(170, 16, 16, 22));
+            mb.setStroke(dp(1), sel ? Color.rgb(240, 90, 96) : Color.argb(140, 90, 90, 110));
+            menuBtns[i].setBackground(mb);
+            menuBtns[i].setTextColor(Color.WHITE);
+            menuBtns[i].setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        }
+        if (bgView != null) bgView.animate().translationX(-dp(14) * idx).setDuration(500).start();
+    }
 
     private void styleButtons(View v) {
         if (v instanceof Button) {
@@ -892,6 +1018,7 @@ public class Launcher extends Activity {
     }
 
     private void refresh() {
+        if (permBtn != null) permBtn.setVisibility(hasAllFiles() ? View.GONE : View.VISIBLE);
         File target = bestImportDir(this);
         String targetKind = getString(isSdCard(this, target) ? R.string.status_source_sdcard : R.string.status_source_internal);
         File obb = getObbDir();
@@ -1001,6 +1128,38 @@ public class Launcher extends Activity {
         startActivity(i);
     }
 
+    private void browseFolder(File dir) {
+        File[] kids = dir.listFiles(f -> f.isDirectory() && !f.getName().startsWith("."));
+        List<File> dirs = new ArrayList<>();
+        if (kids != null) java.util.Collections.addAll(dirs, kids);
+        dirs.sort((x, y) -> x.getName().compareToIgnoreCase(y.getName()));
+        List<String> names = new ArrayList<>();
+        names.add(">>> Use this folder <<<");
+        File parent = dir.getParentFile();
+        boolean hasParent = parent != null
+                && dir.getAbsolutePath().length() > Environment.getExternalStorageDirectory().getAbsolutePath().length();
+        if (hasParent) names.add("..");
+        for (File d : dirs) names.add(d.getName() + (GameImporter.installed(d) ? "  [game found]" : ""));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(dir.getAbsolutePath())
+                .setItems(names.toArray(new String[0]), (dlg, which) -> {
+                    if (which == 0) {
+                        if (GameImporter.installed(dir)) {
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                    .putString(PREF_GAME_DIR, dir.getAbsolutePath()).apply();
+                            refresh();
+                        } else {
+                            status.setText("DevilMayCry5.exe / re_chunk_000.pak not found in " + dir.getAbsolutePath());
+                        }
+                    } else if (hasParent && which == 1) {
+                        browseFolder(parent);
+                    } else {
+                        browseFolder(dirs.get(which - (hasParent ? 2 : 1)));
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
     private void pickPack() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
