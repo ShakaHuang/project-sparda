@@ -30,8 +30,8 @@ your own legally obtained copy.
 ## Setup
 
 1. Install the APK from the Releases page.
-2. Copy the whole game folder to `/sdcard/DMC5`, so that
-   `/sdcard/DMC5/DevilMayCry5.exe` exists. A different location
+2. Copy the whole game folder to `/internalstorage/DMC5`, so that
+   `/internalstorage/DMC5/DevilMayCry5.exe` exists. A different location
    can be picked inside the launcher instead.
 3. Open the app, check the PLAY tab shows the folder as found,
    then press PLAY. First launch compiles code and is slow.
