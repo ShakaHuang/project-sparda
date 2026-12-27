@@ -168,11 +168,41 @@ static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, con
     return r;
 }
 
+static PFN_vkCreateDevice g_layer_create_device = nullptr;
+static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCreateInfo* ci,
+                                           const VkAllocationCallbacks* a, VkDevice* out) {
+    /* Layer spoofs textureCompressionBC=1; the real Mali driver rejects device
+     * creation if DXVK enables it. Strip it (and Features2 chain) on the way down. */
+    VkBool32 saved = VK_FALSE;
+    auto* feats = const_cast<VkPhysicalDeviceFeatures*>(ci->pEnabledFeatures);
+    if (feats) { saved = feats->textureCompressionBC; feats->textureCompressionBC = VK_FALSE; }
+    struct Saved2 { VkPhysicalDeviceFeatures2* f; VkBool32 v; } saved2[4]; int n2 = 0;
+    for (auto* n = const_cast<VkBaseOutStructure*>(reinterpret_cast<const VkBaseOutStructure*>(ci->pNext));
+         n && n2 < 4; n = n->pNext) {
+        if (n->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2) {
+            auto* f2 = reinterpret_cast<VkPhysicalDeviceFeatures2*>(n);
+            saved2[n2++] = {f2, f2->features.textureCompressionBC};
+            f2->features.textureCompressionBC = VK_FALSE;
+        }
+    }
+    VkResult r = g_layer_create_device(pd, ci, a, out);
+    if (feats) feats->textureCompressionBC = saved;
+    for (int i = 0; i < n2; i++) saved2[i].f->features.textureCompressionBC = saved2[i].v;
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] vkCreateDevice (BC stripped=%d) -> %d", (int)saved, (int)r);
+    return r;
+}
+
 static PFN_vkVoidFunction VKAPI_CALL bcnGipa(VkInstance inst, const char* name) {
     if (inst == VK_NULL_HANDLE && std::strcmp(name, "vkCreateInstance") == 0)
         return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateInstance);
     if (inst != VK_NULL_HANDLE && g_layer_gipa) {
-        if (auto f = g_layer_gipa(inst, name)) return f;
+        if (auto f = g_layer_gipa(inst, name)) {
+            if (std::strcmp(name, "vkCreateDevice") == 0) {
+                g_layer_create_device = reinterpret_cast<PFN_vkCreateDevice>(f);
+                return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateDevice);
+            }
+            return f;
+        }
     }
     return g_sys_gipa(inst, name);
 }
