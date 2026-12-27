@@ -2010,7 +2010,23 @@ static void OpenThread_(CPU *c)                           /* (access, inherit, t
     o->tid = AU(2);
     RET(w64_handle_new(H_THREAD, o));
 }
-static void SetThreadAffinityMask_(CPU *c) { RET(0xFF); }
+static void SetThreadAffinityMask_(CPU *c)
+{
+    uint64_t guest = A(1);
+    pid_t ktid = 0;
+    if (A(0) == (uint64_t)-2) ktid = 0;                 /* GetCurrentThread pseudo-handle */
+    else { wobj_t *o = wobj(A(0)); if (o && o->kind == H_THREAD) ktid = o->linux_tid; }
+    unsigned long perf = w64_perf_cpu_mask();
+    if (!perf || !guest) { RET(perf ? perf : 0xFF); return; }
+    int cores[32], n = 0;
+    for (int i = 0; i < 32; i++) if (perf & (1ul << i)) cores[n++] = i;
+    cpu_set_t set; CPU_ZERO(&set);
+    for (int i = 0; i < 64; i++) if (guest & (1ull << i)) CPU_SET(cores[i % n], &set);
+    static int logged = 0;
+    if (logged < 16) { logged++; w64_log("[cpu] SetThreadAffinityMask ktid=%d guest=0x%llx -> perf cores", (int)ktid, (unsigned long long)guest); }
+    if (sched_setaffinity(ktid, sizeof set, &set) != 0) { RET(0); return; }
+    RET(perf);
+}
 static void SetThreadErrorMode_(CPU *c) { if (A(1)) wr32(A(1), 0); RET(1); }
 static void LocalAlloc_(CPU *c) { RET((uintptr_t)heap_alloc(A(1) ? A(1) : 1, (AU(0) & 0x40) != 0)); }
 
