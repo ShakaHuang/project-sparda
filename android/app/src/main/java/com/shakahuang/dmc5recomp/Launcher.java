@@ -38,7 +38,7 @@ import java.util.Locale;
  * (Auto / Bundled Turnip / System / Custom .zip/.so), saves, presets, and launches the game.
  */
 public class Launcher extends Activity {
-    private static final int PICK_FOLDER = 1, PICK_PACK = 2, PICK_DRIVER = 3, EXPORT_LOG = 4;
+    private static final int PICK_FOLDER = 1, PICK_PACK = 2, PICK_DRIVER = 3, EXPORT_LOG = 4, PICK_LSFG = 5;
     static final String PREFS = "dmc5recomp";
     static final String PREF_GAME_DIR = "game_dir_path";
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | 1080 | native
@@ -62,6 +62,8 @@ public class Launcher extends Activity {
     static final String PREF_MOUSE_SENS = "mouse_sens";       // float 0.5..2.0
     static final String PREF_TOUCH_OPACITY = "touch_opacity"; // float 0.3..1.0
     static final String PREF_TOUCH_SCALE = "touch_scale";     // float 0.8..1.3
+    static final String PREF_LSFG_ON = "lsfg_on"; static final String PREF_LSFG_GEN = "lsfg_gen"; static final String PREF_LSFG_MODEL = "lsfg_model"; static final String PREF_LSFG_MULT = "lsfg_mult"; static final String PREF_LSFG_FLOW = "lsfg_flow";
+    static java.io.File lsfgDll(android.content.Context c) { return new java.io.File(new java.io.File(c.getFilesDir(), "lsfg"), "Lossless.dll"); }
 
     private TextView status, helpView;
     private ProgressBar bar;
@@ -71,7 +73,7 @@ public class Launcher extends Activity {
     private Button[] menuBtns;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn, maliSafeBtn;
-    private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn;
+    private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -329,6 +331,22 @@ public class Launcher extends Activity {
         else if (rumble == 2) rStr = R.string.rumble_phone;
         else if (rumble == 0) rStr = R.string.rumble_off;
         rumbleBtn.setText(getString(R.string.setting_rumble, getString(rStr)));
+        fgBtn.setText("Frame Generation: " + (p.getBoolean(PREF_LSFG_ON, false) ? "On" : "Off"));
+        fgGenBtn.setText("Generator: " + ("builtin".equals(p.getString(PREF_LSFG_GEN, "lossless")) ? "Built-in" : "Lossless Scaling"));
+        fgModelBtn.setText("LSFG Model: " + p.getString(PREF_LSFG_MODEL, "3.1"));
+        fgMultBtn.setText("Multiplier: x" + p.getInt(PREF_LSFG_MULT, 2));
+        fgFlowBtn.setText("Flow Scale: " + p.getInt(PREF_LSFG_FLOW, 25) + "%");
+        java.io.File dll = lsfgDll(this);
+        importLsfgBtn.setText(dll.isFile() ? "Lossless.dll: Imported (" + (dll.length() / 1048576) + " MB) - Replace" : "Import Lossless.dll");
+        removeLsfgBtn.setVisibility(dll.isFile() ? View.VISIBLE : View.GONE);
+        fgBtn.setText("Frame Generation: " + (p.getBoolean(PREF_LSFG_ON, false) ? "On" : "Off"));
+        fgGenBtn.setText("Generator: " + ("builtin".equals(p.getString(PREF_LSFG_GEN, "lossless")) ? "Built-in" : "Lossless Scaling"));
+        fgModelBtn.setText("LSFG Model: " + p.getString(PREF_LSFG_MODEL, "3.1"));
+        fgMultBtn.setText("Multiplier: x" + p.getInt(PREF_LSFG_MULT, 2));
+        fgFlowBtn.setText("Flow Scale: " + p.getInt(PREF_LSFG_FLOW, 25) + "%");
+        java.io.File dll = lsfgDll(this);
+        importLsfgBtn.setText(dll.isFile() ? "Lossless.dll: Imported (" + (dll.length() / 1048576) + " MB) - Replace" : "Import Lossless.dll");
+        removeLsfgBtn.setVisibility(dll.isFile() ? View.VISIBLE : View.GONE);
     }
 
     private void cycleDriver() {
@@ -663,7 +681,7 @@ public class Launcher extends Activity {
         bar.setVisibility(View.GONE);
         col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)));
 
-        String[] menuNames = {"PLAY", "DISPLAY", "DRIVER", "SETTINGS", "LOG"};
+        String[] menuNames = {"PLAY", "DISPLAY", "DRIVER", "FRAMEGEN", "SETTINGS", "LOG"};
         pages = new LinearLayout[menuNames.length];
         menuBtns = new Button[menuNames.length];
         LinearLayout menuRow = new LinearLayout(this);
@@ -807,7 +825,7 @@ public class Launcher extends Activity {
         settingsRow3.addView(hudBtn, wp);
         settingsRow3.addView(turboBtn, wp);
         settingsRow3.addView(perfLogBtn, wp);
-        pages[3].addView(settingsRow3);
+        pages[5].addView(settingsRow3);
 
         LinearLayout settingsRow4 = new LinearLayout(this);
         settingsRow4.setOrientation(LinearLayout.HORIZONTAL);
@@ -839,7 +857,7 @@ public class Launcher extends Activity {
         settingsRow4.addView(cpuBtn, wp);
         settingsRow4.addView(shaderBtn, wp);
         settingsRow4.addView(aspectBtn, wp);
-        pages[3].addView(settingsRow4);
+        pages[5].addView(settingsRow4);
 
         LinearLayout settingsRow5 = new LinearLayout(this);
         settingsRow5.setOrientation(LinearLayout.HORIZONTAL);
@@ -941,6 +959,16 @@ public class Launcher extends Activity {
         settingsRow7.addView(vramBtn, wp);
         settingsRow7.addView(rumbleBtn, wp);
         pages[2].addView(settingsRow7);
+        LinearLayout fr1 = fgRow();
+        fgBtn = fgButton(fr1, v -> { SharedPreferences p = fgPrefs(); p.edit().putBoolean(PREF_LSFG_ON, !p.getBoolean(PREF_LSFG_ON, false)).apply(); updateSettingButtons(); });
+        fgGenBtn = fgButton(fr1, v -> { SharedPreferences p = fgPrefs(); p.edit().putString(PREF_LSFG_GEN, "builtin".equals(p.getString(PREF_LSFG_GEN, "lossless")) ? "lossless" : "builtin").apply(); updateSettingButtons(); });
+        LinearLayout fr2 = fgRow();
+        importLsfgBtn = fgButton(fr2, v -> pickLossless());
+        removeLsfgBtn = fgButton(fr2, v -> { lsfgDll(this).delete(); updateSettingButtons(); status.setText("Lossless.dll removed"); }); removeLsfgBtn.setText("Remove");
+        LinearLayout fr3 = fgRow();
+        fgModelBtn = fgButton(fr3, v -> { SharedPreferences p = fgPrefs(); p.edit().putString(PREF_LSFG_MODEL, "4.0".equals(p.getString(PREF_LSFG_MODEL, "3.1")) ? "3.1" : "4.0").apply(); updateSettingButtons(); });
+        fgMultBtn = fgButton(fr3, v -> { SharedPreferences p = fgPrefs(); int c = p.getInt(PREF_LSFG_MULT, 2); p.edit().putInt(PREF_LSFG_MULT, c >= 4 ? 2 : c + 1).apply(); updateSettingButtons(); });
+        fgFlowBtn = fgButton(fr3, v -> { SharedPreferences p = fgPrefs(); int c = p.getInt(PREF_LSFG_FLOW, 25); p.edit().putInt(PREF_LSFG_FLOW, c == 25 ? 50 : c == 50 ? 100 : 25).apply(); updateSettingButtons(); });
         updateSettingButtons();
 
         LinearLayout toolsRow = new LinearLayout(this);
@@ -971,13 +999,13 @@ public class Launcher extends Activity {
         exportLogBtn.setText(R.string.btn_export_log);
         exportLogBtn.setOnClickListener(v -> exportRuntimeLog());
         toolsRow.addView(exportLogBtn, wp);
-        pages[4].addView(toolsRow);
+        pages[5].addView(toolsRow);
 
         helpView = new TextView(this);
         helpView.setTextColor(Color.rgb(164, 156, 154));
         helpView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         helpView.setPadding(0, dp(14), 0, 0);
-        pages[4].addView(helpView);
+        pages[5].addView(helpView);
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
@@ -1253,6 +1281,10 @@ public class Launcher extends Activity {
         startActivityForResult(i, PICK_PACK);
     }
 
+    private SharedPreferences fgPrefs() { return getSharedPreferences(PREFS, MODE_PRIVATE); }
+    private LinearLayout fgRow() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setPadding(0, dp(6), 0, 0); pages[3].addView(r); return r; }
+    private Button fgButton(LinearLayout row, View.OnClickListener l) { Button b = new Button(this); b.setOnClickListener(l); row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)); return b; }
+    private void pickLossless() { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i, PICK_LSFG); }
     private void pickDriver() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1300,6 +1332,29 @@ public class Launcher extends Activity {
                     ui.post(() -> status.setText(getString(R.string.drv_import_failed, String.valueOf(e.getMessage()))));
                 }
             }, "drv-import").start();
+            return;
+        }
+        if (req == PICK_LSFG && res == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            new Thread(() -> {
+                try {
+                    java.io.File dst = lsfgDll(this); dst.getParentFile().mkdirs();
+                    java.io.File tmp = new java.io.File(dst.getParentFile(), "Lossless.dll.tmp");
+                    try (java.io.InputStream in = getContentResolver().openInputStream(uri); java.io.OutputStream os = new java.io.FileOutputStream(tmp)) {
+                        if (in == null) throw new java.io.IOException("cannot open file");
+                        byte[] buf = new byte[65536]; int n; while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    }
+                    byte[] magic = new byte[2];
+                    try (java.io.InputStream in = new java.io.FileInputStream(tmp)) { if (in.read(magic) != 2) throw new java.io.IOException("empty file"); }
+                    if (magic[0] != 77 || magic[1] != 90 || tmp.length() < 1048576) { tmp.delete(); throw new java.io.IOException("not a Lossless.dll (bad PE / too small)"); }
+                    if (dst.exists()) dst.delete();
+                    if (!tmp.renameTo(dst)) throw new java.io.IOException("cannot save Lossless.dll");
+                    fgPrefs().edit().putBoolean(PREF_LSFG_ON, true).putString(PREF_LSFG_GEN, "lossless").apply();
+                    ui.post(() -> { updateSettingButtons(); status.setText("Lossless.dll imported (" + (dst.length() / 1048576) + " MB), frame generation on"); });
+                } catch (Exception e) {
+                    ui.post(() -> status.setText("Lossless.dll import failed: " + e.getMessage()));
+                }
+            }, "lsfg-import").start();
             return;
         }
         if (req == PICK_PACK && res == RESULT_OK && data != null && data.getData() != null) {

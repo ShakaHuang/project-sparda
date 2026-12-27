@@ -264,6 +264,12 @@ public class Dmc5Activity extends SDLActivity {
         }
 
         /* Internal render resolution scaling + optional letterboxed aspect ratio (Full / 16:9 / 16:10 / 4:3) */
+        nativeSetenv("DMC5_LSFG", prefs.getBoolean(Launcher.PREF_LSFG_ON, false) ? "1" : "0");
+        nativeSetenv("DMC5_LSFG_GEN", prefs.getString(Launcher.PREF_LSFG_GEN, "lossless"));
+        nativeSetenv("DMC5_LSFG_MODEL", prefs.getString(Launcher.PREF_LSFG_MODEL, "3.1"));
+        nativeSetenv("DMC5_LSFG_MULT", String.valueOf(prefs.getInt(Launcher.PREF_LSFG_MULT, 2)));
+        nativeSetenv("DMC5_LSFG_FLOW", String.valueOf(prefs.getInt(Launcher.PREF_LSFG_FLOW, 25)));
+        nativeSetenv("DMC5_LSFG_DLL", Launcher.lsfgDll(this).getAbsolutePath());
         String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
         int aspNum = 0, aspDen = 0;
         if ("16_9".equals(aspectMode)) { aspNum = 16; aspDen = 9; }
