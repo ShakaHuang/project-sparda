@@ -9,8 +9,8 @@ android {
         applicationId = "com.shakahuang.dmc5recomp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.3.7"
+        versionCode = 18
+        versionName = "0.3.8"
         ndk { abiFilters += "arm64-v8a" }
         val isLazy = System.getenv("DMC5_LAZY_JIT") != "0"
         buildConfigField("boolean", "LAZY_JIT", isLazy.toString())

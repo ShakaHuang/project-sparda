@@ -498,6 +498,10 @@ for _feat in ("independentBlend", "shaderImageGatherExtended", "multiDrawIndirec
     replace("src/dxvk/dxvk_device_info.cpp",
             f"ENABLE_FEATURE(core.features, {_feat}, true)",
             f"ENABLE_FEATURE(core.features, {_feat}, false)")
+for _feat in ("robustBufferAccess2", "nullDescriptor"):
+    replace("src/dxvk/dxvk_device_info.cpp",
+            f"ENABLE_EXT_FEATURE(extRobustness2, {_feat}, true)",
+            f"ENABLE_EXT_FEATURE(extRobustness2, {_feat}, false)")
 replace("src/dxvk/dxvk_device_info.cpp",
         "ENABLE_FEATURE(vk11, shaderDrawParameters, true)",
         "ENABLE_FEATURE(vk11, shaderDrawParameters, false)")
