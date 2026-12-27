@@ -529,7 +529,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v8", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v9", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -542,10 +542,11 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     int auto_il = is_low || (low_ram && (fps_cap == 30 || sw >= 1600));
     int rmethod = (il_env && *il_env) ? (atoi(il_env) != 0 ? 1 : 0) : (auto_il ? 1 : 0);
     const char *fsr_env = getenv("HP_DMC5_FSR");
+    const char *gfx_env = getenv("HP_DMC5_GFX");
     int fsr_ovr = (fsr_env && *fsr_env) ? atoi(fsr_env) : -1;
-    char want_sig[128], have_sig[128] = "";
-    snprintf(want_sig, sizeof want_sig, "%s:%d:%dx%d:r%d:m%d:f%d\n",
-             preset ? preset : "balanced", fps_cap, sw, sh, low_ram, rmethod, fsr_ovr);
+    char want_sig[512], have_sig[512] = "";
+    snprintf(want_sig, sizeof want_sig, "%s:%d:%dx%d:r%d:m%d:f%d:%s\n",
+             preset ? preset : "balanced", fps_cap, sw, sh, low_ram, rmethod, fsr_ovr, gfx_env ? gfx_env : "");
     FILE *mf = fopen(mp, "rb");
     if (mf) {
         size_t n = fread(have_sig, 1, sizeof have_sig - 1, mf);
@@ -591,6 +592,22 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
      * hp_native_present() is the single source of truth for 30/60 FPS pacing (avoids double-limiting
      * with DMC5's FIXING30 sleeper and prevents 150-300 fps menu thermal spikes on 120 Hz MAILBOX). */
     int fr = 2;
+    int imgq = 5, mblur = 1, bloom = 0, shdcache = 0, grain = 1, vsync = 1, winmode = 2;
+    if (gfx_env && *gfx_env) {
+        char buf[512]; snprintf(buf, sizeof buf, "%s", gfx_env);
+        struct { const char *k; int *v; } ov[] = {
+            {"tex",&tex},{"samp",&samp},{"mesh",&mesh},{"aa",&aa},{"shd",&shd},{"ao",&ao},
+            {"flare",&flare},{"vol",&vol},{"refl",&refl},{"ssss",&ssss},{"dof",&dof},{"lens",&lens},
+            {"cshd",&cshd},{"part",&part},{"fsr",&fsr},{"rmethod",&rmethod},{"imgq",&imgq},
+            {"mblur",&mblur},{"bloom",&bloom},{"shdcache",&shdcache},{"grain",&grain},
+            {"vsync",&vsync},{"winmode",&winmode},{0,0}};
+        for (char *tok = strtok(buf, ","); tok; tok = strtok(0, ",")) {
+            char *eq = strchr(tok, '='); if (!eq) continue; *eq = 0;
+            for (int i = 0; ov[i].k; i++) if (!strcmp(tok, ov[i].k)) *ov[i].v = atoi(eq + 1);
+        }
+        if (rmethod && aa < 2) aa = 2;
+    }
+    const char *win_name = winmode == 0 ? "Window" : winmode == 1 ? "Fullscreen" : "Borderless";
     FILE *f = fopen(p, "wb");
     if (!f) return;
     fprintf(f,
@@ -602,35 +619,35 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         "[RenderConfig]\r\n"
         "RenderConfigEnable=True\r\n"
         "NormalWindowResolution=%d,%d\r\n"
-        "FullScreenMode=False\r\n"
-        "WindowMode=Borderless\r\n"
+        "FullScreenMode=%s\r\n"
+        "WindowMode=%s\r\n"
         "VSync=False\r\n"
         "FramerateSetting=%s\r\n"
         "PCDXver=DirectX11\r\n"
         "PCColorSpace=0\r\n"
-        "PCWindowMode=2\r\n"
+        "PCWindowMode=%d\r\n"
         "PCResolution=%d\r\n"
         "PCRefreshRate=0\r\n"
         "PCFrame_Rate=%d\r\n"
-        "PCVSync=1\r\n"
+        "PCVSync=%d\r\n"
         "PCRenderingMethod=%d\r\n"
-        "PCImage_Quality=5\r\n"
+        "PCImage_Quality=%d\r\n"
         "PCTextureQuality=%d\r\n"
         "PCSamplerQuality=%d\r\n"
         "PCMeshQuality=%d\r\n"
         "PCAntiAliasing=%d\r\n"
-        "PCMotionBlurEnable=1\r\n"
+        "PCMotionBlurEnable=%d\r\n"
         "PCShadowQuality=%d\r\n"
-        "PCShadowCacheEnable=0\r\n"
+        "PCShadowCacheEnable=%d\r\n"
         "PCAOSetting=%d\r\n"
-        "PCBloomEnable=0\r\n"
+        "PCBloomEnable=%d\r\n"
         "PCLensFlareEnable=%d\r\n"
         "PCVolumeLight=%d\r\n"
         "PCReflection=%d\r\n"
         "PCSSSS=%d\r\n"
         "PCDOF=%d\r\n"
         "PCLensDistortion=%d\r\n"
-        "PCFilmGrainNoise=1\r\n"
+        "PCFilmGrainNoise=%d\r\n"
         "PCContactShadow=%d\r\n"
         "PCParticleLight=%d\r\n"
         "PCGIReflection=0\r\n"
@@ -639,8 +656,8 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         "PCRaytracingAO=0\r\n"
         "[Display]\r\n"
         "HDRmode=0\r\n",
-        sw, sh, "VARIABLE",
-        res_idx, fr, rmethod, tex, samp, mesh, aa, shd, ao, flare, vol, refl, ssss, dof, lens, cshd, part, fsr);
+        sw, sh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
+        winmode, res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
     fclose(f);
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }

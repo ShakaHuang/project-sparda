@@ -210,6 +210,7 @@ public class Dmc5Activity extends SDLActivity {
         if ("on".equals(interlacedMode)) nativeSetenv("HP_DMC5_INTERLACED", "1");
         else if ("off".equals(interlacedMode)) nativeSetenv("HP_DMC5_INTERLACED", "0");
         else nativeSetenv("HP_DMC5_INTERLACED", "");
+        nativeSetenv("HP_DMC5_GFX", prefs.getString("gfx_overrides", ""));
         if (cpuCores != null && !cpuCores.isEmpty() && !"auto".equals(cpuCores)) nativeSetenv("W64_NCPU", cpuCores);
         else nativeSetenv("W64_NCPU", "");
         if (shaderThreads != null && !shaderThreads.isEmpty()) nativeSetenv("HP_DXVK_ASYNC_THREADS", shaderThreads);

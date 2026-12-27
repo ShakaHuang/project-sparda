@@ -71,6 +71,7 @@ public class Launcher extends Activity {
     private android.widget.ImageView bgView;
     private LinearLayout[] pages;
     private Button[] menuBtns;
+    private GfxMenu gfxMenu;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn, maliSafeBtn;
     private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn;
@@ -250,7 +251,7 @@ public class Launcher extends Activity {
         int pStr = R.string.preset_low;
         if ("balanced".equals(preset)) pStr = R.string.preset_balanced;
         else if ("high".equals(preset)) pStr = R.string.preset_high;
-        presetBtn.setText(getString(R.string.setting_preset, getString(pStr)));
+        presetBtn.setText("custom".equals(preset) ? "Preset: Custom" : getString(R.string.setting_preset, getString(pStr)));
 
         String res = p.getString(PREF_RES, defaultRes());
         int resStr = R.string.res_720p;
@@ -273,6 +274,8 @@ public class Launcher extends Activity {
         drvBtn.setText(getString(R.string.setting_driver, driverLabel(p)));
         VulkanDriverManager.CustomDriver selCustom = VulkanDriverManager.findSelected(this, p);
         removeDrvBtn.setVisibility(selCustom != null ? View.VISIBLE : View.GONE);
+        if (gfxMenu != null) { gfxMenu.syncOverrides(); gfxMenu.refresh(); }
+        if (interlacedBtn != null) interlacedBtn.setVisibility(View.GONE);
 
         boolean hud = p.getBoolean(PREF_FPS_HUD, false);
         hudBtn.setText(getString(R.string.setting_fps_hud, getString(hud ? R.string.opt_on : R.string.opt_off)));
@@ -603,15 +606,19 @@ public class Launcher extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(28), dp(22), dp(28), dp(22));
+        col.setPadding(dp(20), dp(18), dp(24), dp(18));
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setPadding(dp(18), dp(20), 0, dp(16));
+        rail.setBackgroundColor(Color.argb(165, 8, 8, 12));
         col.setBackgroundColor(Color.TRANSPARENT);
 
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
         title.setTextColor(Color.rgb(218, 56, 58));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        col.addView(title);
+        rail.addView(title);
 
         TextView credit = new TextView(this);
         credit.setText("Modified and Enhanced by Shaka Huang");
@@ -623,7 +630,7 @@ public class Launcher extends Activity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(""))); }
             catch (Throwable ignored) { }
         });
-        col.addView(credit);
+        rail.addView(credit);
         TextView tg = new TextView(this);
         tg.setText("Telegram: @shakahuangrecomp");
         tg.setTextColor(Color.rgb(236, 132, 134));
@@ -634,13 +641,13 @@ public class Launcher extends Activity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/shakahuangrecomp"))); }
             catch (Throwable ignored) { }
         });
-        col.addView(tg);
+        rail.addView(tg);
 
         TextView sub = new TextView(this);
         sub.setText(getString((!BuildConfig.LAZY_JIT || Dmc5Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME));
         sub.setTextColor(Color.rgb(182, 174, 170));
         sub.setPadding(0, 0, 0, dp(14));
-        col.addView(sub);
+        rail.addView(sub);
 
         status = new TextView(this);
         status.setTextColor(Color.rgb(236, 232, 228));
@@ -679,22 +686,28 @@ public class Launcher extends Activity {
         pages = new LinearLayout[menuNames.length];
         menuBtns = new Button[menuNames.length];
         LinearLayout menuRow = new LinearLayout(this);
-        menuRow.setOrientation(LinearLayout.HORIZONTAL);
-        menuRow.setPadding(0, dp(10), 0, dp(6));
+        menuRow.setOrientation(LinearLayout.VERTICAL);
+        menuRow.setPadding(0, dp(14), 0, 0);
         for (int i = 0; i < menuNames.length; i++) {
             final int idx = i;
             Button mb = new Button(this);
             mb.setText(menuNames[i]);
+            mb.setAllCaps(false);
+            mb.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            mb.setPadding(dp(14), 0, dp(8), 0);
+            mb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             mb.setOnClickListener(v -> showPage(idx));
             menuBtns[i] = mb;
-            menuRow.addView(mb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            mlp.setMargins(0, dp(2), 0, dp(2));
+            menuRow.addView(mb, mlp);
         }
-        col.addView(menuRow);
+        rail.addView(menuRow);
         for (int i = 0; i < pages.length; i++) {
             pages[i] = new LinearLayout(this);
             pages[i].setOrientation(LinearLayout.VERTICAL);
             GradientDrawable panel = new GradientDrawable();
-            panel.setCornerRadius(dp(8));
+            panel.setCornerRadius(dp(12));
             panel.setColor(Color.argb(200, 12, 12, 16));
             panel.setStroke(dp(1), Color.argb(60, 255, 255, 255));
             pages[i].setBackground(panel);
@@ -750,7 +763,7 @@ public class Launcher extends Activity {
         presetBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_PRESET, defaultPreset());
-            String next = "low".equals(cur) ? "balanced" : "balanced".equals(cur) ? "high" : "low";
+            String next = "low".equals(cur) ? "balanced" : "balanced".equals(cur) ? "high" : "high".equals(cur) ? "custom" : "low";
             p.edit().putString(PREF_PRESET, next).apply();
             updateSettingButtons();
         });
@@ -774,6 +787,8 @@ public class Launcher extends Activity {
         settingsRow1.addView(resBtn, wp);
         settingsRow1.addView(fpsBtn, wp);
         pages[1].addView(settingsRow1);
+        gfxMenu = new GfxMenu(this);
+        pages[1].addView(gfxMenu.view());
 
         LinearLayout settingsRow2 = new LinearLayout(this);
         settingsRow2.setOrientation(LinearLayout.HORIZONTAL);
@@ -1031,7 +1046,11 @@ public class Launcher extends Activity {
                 new int[]{Color.argb(215, 5, 5, 8), Color.argb(90, 5, 5, 8), Color.argb(150, 5, 5, 8)}));
         root.addView(shade, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(sv);
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.HORIZONTAL);
+        shell.addView(rail, new LinearLayout.LayoutParams(dp(176), ViewGroup.LayoutParams.MATCH_PARENT));
+        shell.addView(sv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        root.addView(shell);
         setContentView(root);
         bgView.setScaleX(1.12f); bgView.setScaleY(1.12f);
         android.animation.ObjectAnimator zoom = android.animation.ObjectAnimator.ofFloat(bgView, "scaleX", 1.12f, 1.24f);
@@ -1063,7 +1082,7 @@ public class Launcher extends Activity {
                 pages[i].animate().alpha(1f).translationX(0).setDuration(280).start();
             }
             GradientDrawable mb = new GradientDrawable();
-            mb.setCornerRadius(dp(6));
+            mb.setCornerRadii(new float[]{0,0,dp(8),dp(8),dp(8),dp(8),0,0});
             mb.setColor(sel ? Color.rgb(196, 30, 42) : Color.argb(190, 20, 20, 26));
             mb.setStroke(dp(1), sel ? Color.rgb(196, 30, 42) : Color.argb(50, 255, 255, 255));
             menuBtns[i].setBackground(mb);
