@@ -49,3 +49,6 @@ if(W64_LAZY_JIT)
   target_link_libraries(main PRIVATE "${DMC5_JIT_LIB}" dl)
 endif()
 set_target_properties(main PROPERTIES LINKER_LANGUAGE CXX)
+
+add_library(gpuprobe SHARED ${CMAKE_CURRENT_SOURCE_DIR}/gpu_probe.c)
+target_link_libraries(gpuprobe PRIVATE vulkan log)

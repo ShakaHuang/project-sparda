@@ -588,6 +588,7 @@ public class Launcher extends Activity {
             .apply();
     }
 
+    private static native String nativeGpuProbe();
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
@@ -727,6 +728,13 @@ public class Launcher extends Activity {
         row.addView(play, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f));
         row.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pages[0].addView(row);
+        Button gpuBtn = new Button(this);
+        gpuBtn.setText("GPU Test (system driver)");
+        gpuBtn.setOnClickListener(v -> {
+            try { System.loadLibrary("gpuprobe"); status.setText(nativeGpuProbe()); }
+            catch (Throwable e) { status.setText("GPU probe failed: " + e); }
+        });
+        pages[0].addView(gpuBtn);
 
         LinearLayout settingsRow1 = new LinearLayout(this);
         settingsRow1.setOrientation(LinearLayout.HORIZONTAL);
