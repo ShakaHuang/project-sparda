@@ -12,6 +12,7 @@
 #include <jni.h>
 #include <malloc.h>
 #include <pthread.h>
+#include <sched.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
@@ -19,6 +20,7 @@
 #include <ucontext.h>
 #include <unistd.h>
 
+unsigned long w64_perf_cpu_mask(void);
 void *hp_wsi_set_window(ANativeWindow *window);
 int hp_wsi_has_window(void);
 void hp_wsi_set_screen(uint32_t w, uint32_t h);
@@ -114,6 +116,12 @@ static int g_rc = -1;
 static void *game_thread(void *arg)
 {
     (void)arg;
+    { unsigned long m = w64_perf_cpu_mask();
+      if (m) { cpu_set_t set; CPU_ZERO(&set);
+               for (int i = 0; i < 32; i++) if (m & (1ul << i)) CPU_SET(i, &set);
+               if (sched_setaffinity(0, sizeof set, &set) == 0)
+                   w64_log("[cpu] main game thread pinned mask=0x%lx", m);
+               else w64_log("[cpu] main thread affinity failed"); } }
     if (w64_load(w64_gamedir)) { w64_log("[android] cannot load the game from %s", w64_gamedir); g_rc = 2; return NULL; }
     g_rc = w64_run_entry();
     w64_log("[android] game returned %d", g_rc);
