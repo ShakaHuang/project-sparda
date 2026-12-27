@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdatomic.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -20,6 +21,7 @@ __thread uint8_t *w64_teb;
 uint64_t w64_image_base, w64_image_size, w64_entry;
 int w64_trace;
 extern uint64_t es3_eh_image_base;
+unsigned long w64_perf_cpu_mask(void);
 
 /* ------------------------------------------------------------------ logging */
 static pthread_mutex_t g_log_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -655,6 +657,12 @@ void w64_thread_attach(CPU *c)
 CPU *w64_cpu(void)
 {
     if (!t_cpu) {
+        /* Every guest thread funnels through here (CreateThread, thread pool, timers):
+         * pin to perf cores once, before any guest code runs on it. */
+        { unsigned long m = w64_perf_cpu_mask();
+          if (m) { cpu_set_t set; CPU_ZERO(&set);
+                   for (int i = 0; i < 32; i++) if (m & (1ul << i)) CPU_SET(i, &set);
+                   sched_setaffinity(0, sizeof set, &set); } }
         CPU *c = calloc(1, sizeof(CPU));
         w64_thread_attach(c);
         w64_modules_thread_attach(c);       /* TLS callbacks + DllMain(DLL_THREAD_ATTACH) */
