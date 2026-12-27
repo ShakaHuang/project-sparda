@@ -144,6 +144,10 @@ static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
 
 static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
 
+static PFN_vkVoidFunction VKAPI_CALL sysGpdpa(VkInstance inst, const char* name) {
+    return g_sys_gipa(inst, name);
+}
+
 static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, const VkAllocationCallbacks* a, VkInstance* out) {
     auto real = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
     void* lib = dlopen("libVkLayer_bcn.so", RTLD_NOW | RTLD_LOCAL);
@@ -151,8 +155,7 @@ static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, con
     g_layer_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
     auto layerCreate = g_layer_gipa ? reinterpret_cast<PFN_vkCreateInstance>(g_layer_gipa(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
     if (!layerCreate) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] layer has no vkCreateInstance"); return real(ci, a, out); }
-    auto sysGdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
-    VkLayerInstanceLink link{nullptr, g_sys_gipa, sysGdpa};
+    VkLayerInstanceLink link{nullptr, g_sys_gipa, sysGpdpa};
     VkLayerInstanceCreateInfo chain{};
     chain.sType = VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO;
     chain.pNext = const_cast<void*>(ci->pNext);
