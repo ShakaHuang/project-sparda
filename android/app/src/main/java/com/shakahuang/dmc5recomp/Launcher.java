@@ -73,7 +73,7 @@ public class Launcher extends Activity {
     private Button[] menuBtns;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn, maliSafeBtn;
-    private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn;
+    private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -332,13 +332,6 @@ public class Launcher extends Activity {
         else if (rumble == 0) rStr = R.string.rumble_off;
         rumbleBtn.setText(getString(R.string.setting_rumble, getString(rStr)));
         fgBtn.setText("Frame Generation: " + (p.getBoolean(PREF_LSFG_ON, false) ? "On" : "Off"));
-        fgGenBtn.setText("Generator: " + ("builtin".equals(p.getString(PREF_LSFG_GEN, "lossless")) ? "Built-in" : "Lossless Scaling"));
-        fgModelBtn.setText("LSFG Model: " + p.getString(PREF_LSFG_MODEL, "3.1"));
-        fgMultBtn.setText("Multiplier: x" + p.getInt(PREF_LSFG_MULT, 2));
-        fgFlowBtn.setText("Flow Scale: " + p.getInt(PREF_LSFG_FLOW, 25) + "%");
-        java.io.File dll = lsfgDll(this);
-        importLsfgBtn.setText(dll.isFile() ? "Lossless.dll: Imported (" + (dll.length() / 1048576) + " MB) - Replace" : "Import Lossless.dll");
-        removeLsfgBtn.setVisibility(dll.isFile() ? View.VISIBLE : View.GONE);
         fgBtn.setText("Frame Generation: " + (p.getBoolean(PREF_LSFG_ON, false) ? "On" : "Off"));
         fgGenBtn.setText("Generator: " + ("builtin".equals(p.getString(PREF_LSFG_GEN, "lossless")) ? "Built-in" : "Lossless Scaling"));
         fgModelBtn.setText("LSFG Model: " + p.getString(PREF_LSFG_MODEL, "3.1"));
