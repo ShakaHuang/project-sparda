@@ -290,6 +290,12 @@ replace(
       for (int attempt = 1; status && attempt <= 4; attempt++) {
         Logger::warn(str::format("Presenter: swapchain attempt ", attempt - 1, " failed: ", status, ", retrying plainer"));
         if (attempt == 1) {
+          Logger::info(str::format("Presenter: swapInfo extent=", swapInfo.imageExtent.width, "x", swapInfo.imageExtent.height,
+            " format=", uint32_t(swapInfo.imageFormat), " usage=", uint32_t(swapInfo.imageUsage),
+            " alpha=", uint32_t(swapInfo.compositeAlpha), " transform=", uint32_t(swapInfo.preTransform),
+            " minImg=", swapInfo.minImageCount, " presentMode=", uint32_t(swapInfo.presentMode)));
+          if (sc.currentExtent.width != ~0u && sc.currentExtent.height != ~0u)
+            swapInfo.imageExtent = sc.currentExtent;
           if (!(sc.supportedCompositeAlpha & swapInfo.compositeAlpha))
             swapInfo.compositeAlpha = VkCompositeAlphaFlagBitsKHR(sc.supportedCompositeAlpha & -int32_t(sc.supportedCompositeAlpha));
           if (!(sc.supportedTransforms & swapInfo.preTransform))
