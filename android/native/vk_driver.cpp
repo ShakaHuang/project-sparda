@@ -21,6 +21,7 @@
 #ifdef DMC5_ADRENOTOOLS
 #include <adrenotools/driver.h>
 #include <vulkan/vulkan.h>
+#include <vulkan/vk_layer.h>
 #endif
 
 static void* g_vk_gipa = nullptr;
@@ -141,21 +142,35 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 /* System driver without BC textures (e.g. Mali-G615 r44): enable the bundled bcn_layer. */
 static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
 
+static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
+
 static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, const VkAllocationCallbacks* a, VkInstance* out) {
     auto real = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
-    std::vector<const char*> layers(ci->ppEnabledLayerNames, ci->ppEnabledLayerNames + ci->enabledLayerCount);
-    layers.push_back("VK_LAYER_BCN_BCnLayer");
+    void* lib = dlopen("libVkLayer_bcn.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] dlopen libVkLayer_bcn.so failed: %s", dlerror()); return real(ci, a, out); }
+    g_layer_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
+    auto layerCreate = g_layer_gipa ? reinterpret_cast<PFN_vkCreateInstance>(g_layer_gipa(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
+    if (!layerCreate) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] layer has no vkCreateInstance"); return real(ci, a, out); }
+    auto sysGdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
+    VkLayerInstanceLink link{g_sys_gipa, sysGdpa};
+    VkLayerInstanceCreateInfo chain{};
+    chain.sType = VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO;
+    chain.pNext = const_cast<void*>(ci->pNext);
+    chain.function = VK_LAYER_LINK_INFO;
+    chain.u.pLayerInfo = &link;
     VkInstanceCreateInfo copy = *ci;
-    copy.enabledLayerCount = static_cast<uint32_t>(layers.size());
-    copy.ppEnabledLayerNames = layers.data();
-    VkResult r = real(&copy, a, out);
-    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] vkCreateInstance with BCn layer -> %d", r);
-    return r == VK_ERROR_LAYER_NOT_PRESENT ? real(ci, a, out) : r;
+    copy.pNext = &chain;
+    VkResult r = layerCreate(&copy, a, out);
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] manual chain vkCreateInstance -> %d", r);
+    return r;
 }
 
 static PFN_vkVoidFunction VKAPI_CALL bcnGipa(VkInstance inst, const char* name) {
     if (inst == VK_NULL_HANDLE && std::strcmp(name, "vkCreateInstance") == 0)
         return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateInstance);
+    if (inst != VK_NULL_HANDLE && g_layer_gipa) {
+        if (auto f = g_layer_gipa(inst, name)) return f;
+    }
     return g_sys_gipa(inst, name);
 }
 
