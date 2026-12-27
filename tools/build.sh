@@ -93,13 +93,13 @@ fi
 
 echo "== 3/7 prepare DXVK Native 1.9.2 & DXVK 2.6.9 (GPLALL) + compile built-in Vulkan shaders"
 SRC=build/dxvk-src
-if [ ! -f "$SRC/PREPARE_SHA256" ] || [ "$(cat "$SRC/PREPARE_SHA256")" != "$(sha256sum gfx/dxvk/prepare.py | cut -d' ' -f1)" ]; then
+if [ ! -f "$SRC/PREPARE_SHA256" ] || [ "$(cat "$SRC/PREPARE_SHA256")" != "$(cat gfx/dxvk/prepare.py patches/dxvk-native/*.patch | sha256sum | cut -d' ' -f1)" ]; then
   git config --global --add safe.directory '*' 2>/dev/null || true
   python3 gfx/dxvk/prepare.py third_party/dxvk-native "$SRC"
   python3 gfx/dxvk/shaders.py "$SRC"
 fi
 SRC269=build/dxvk-269
-if [ ! -f "$SRC269/PREPARE_269_SHA256" ] || [ "$(cat "$SRC269/PREPARE_269_SHA256")" != "$(sha256sum gfx/dxvk/prepare_269.py | cut -d' ' -f1)" ]; then
+if [ ! -f "$SRC269/PREPARE_269_SHA256" ] || [ "$(cat "$SRC269/PREPARE_269_SHA256")" != "$(cat gfx/dxvk/prepare_269.py patches/dxvk-gplall/*.patch | sha256sum | cut -d' ' -f1)" ]; then
   git config --global --add safe.directory '*' 2>/dev/null || true
   python3 gfx/dxvk/prepare_269.py third_party/dxvk-gplall "$SRC269"
 fi

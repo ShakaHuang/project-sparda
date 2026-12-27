@@ -2020,5 +2020,5 @@ replace("src/dxvk/dxvk_context.cpp",
 
 (args.output / "version.h").write_text('#define DXVK_VERSION "native-1.9.2b-dmc5-android"\n')
 (args.output / "PINNED_REVISION").write_text(PIN + "\n")
-(args.output / "PREPARE_SHA256").write_text(hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest() + "\n")
+(args.output / "PREPARE_SHA256").write_text(hashlib.sha256(pathlib.Path(__file__).read_bytes()+b''.join(x.read_bytes() for x in sorted(pathlib.Path(__file__).resolve().parents[2].glob('patches/dxvk-native/*.patch')))).hexdigest() + "\n")
 print("Prepared DXVK", PIN, "->", args.output)

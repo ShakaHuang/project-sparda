@@ -1,0 +1,31 @@
+diff --git a/framegen/src/core/instance.cpp b/framegen/src/core/instance.cpp
+index 981e634..751e9dd 100644
+--- a/framegen/src/core/instance.cpp
++++ b/framegen/src/core/instance.cpp
+@@ -5,6 +5,7 @@
+ #include "common/exception.hpp"
+ 
+ #include <cstdint>
++#include <dlfcn.h>
+ #include <memory>
+ #include <vector>
+ 
+@@ -15,7 +16,17 @@ const std::vector<const char*> requiredExtensions = {
+ };
+ 
+ Instance::Instance() {
+-    volkInitialize();
++    // Project Raccoon: reuse the host process Vulkan driver (custom Turnip
++    // via libadrenotools) instead of the system loader, so AHBs imported
++    // here match the driver DXVK rendered with.
++    using GetGipaFn = void* (*)();
++    auto getGipa = reinterpret_cast<GetGipaFn>(
++        dlsym(RTLD_DEFAULT, "dmc5GetVulkanInstanceProcAddr"));
++    void* gipa = getGipa ? getGipa() : nullptr;
++    if (gipa)
++        volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(gipa));
++    else
++        volkInitialize();
+ 
+     // create Vulkan instance
+     const VkApplicationInfo appInfo{

@@ -1,0 +1,13 @@
+diff --git a/src/vulkan/vulkan_presenter.cpp b/src/vulkan/vulkan_presenter.cpp
+index 0181100..bb23a9d 100644
+--- a/src/vulkan/vulkan_presenter.cpp
++++ b/src/vulkan/vulkan_presenter.cpp
+@@ -163,7 +163,7 @@ namespace dxvk::vk {
+     swapInfo.imageExtent            = m_info.imageExtent;
+     swapInfo.imageArrayLayers       = 1;
+     swapInfo.imageUsage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+-                                    | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++                                    ;
+     swapInfo.imageSharingMode       = VK_SHARING_MODE_EXCLUSIVE;
+     swapInfo.queueFamilyIndexCount  = 0;
+     swapInfo.pQueueFamilyIndices    = nullptr;

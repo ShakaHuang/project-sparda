@@ -507,6 +507,6 @@ replace("src/dxvk/dxvk_device_info.cpp",
         "ENABLE_FEATURE(vk11, shaderDrawParameters, false)")
 
 # Record SHA256 of prepare_269.py for incremental builds
-sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
+sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()+b''.join(x.read_bytes() for x in sorted(pathlib.Path(__file__).resolve().parents[2].glob('patches/dxvk-gplall/*.patch')))).hexdigest()
 (dst / "PREPARE_269_SHA256").write_text(sha + "\n")
 print(f"[dxvk-269] prepared {dst} cleanly (sha={sha[:12]})")

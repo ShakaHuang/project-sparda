@@ -41,3 +41,7 @@ Building the Android APK fetches and links the following open-source third-party
 
 ## Game Trademarks & Copyright
 All third-party engine and title trademarks belong to their respective owners. This is an independent, unofficial open-source compatibility project and is not affiliated with or endorsed by the original rights holders You must own a legal PC copy of the game (Steam DX11 non-RT branch) to supply the game files.
+
+- pe-parse (trailofbits/pe-parse, MIT): PE resource parsing for
+  user-supplied Lossless.dll shader extraction. Vendored as submodule under
+  third_party/lsfg-vk-bionic/thirdparty/pe-parse.

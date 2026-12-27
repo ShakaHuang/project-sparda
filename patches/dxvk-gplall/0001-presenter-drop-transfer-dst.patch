@@ -1,0 +1,13 @@
+diff --git a/src/dxvk/dxvk_presenter.cpp b/src/dxvk/dxvk_presenter.cpp
+index 0356db8..0e3bef8 100644
+--- a/src/dxvk/dxvk_presenter.cpp
++++ b/src/dxvk/dxvk_presenter.cpp
+@@ -764,7 +764,7 @@ namespace dxvk {
+     swapInfo.imageExtent            = imageExtent;
+     swapInfo.imageArrayLayers       = 1;
+     swapInfo.imageUsage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+-                                    | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++                                    ;
+     swapInfo.imageSharingMode       = VK_SHARING_MODE_EXCLUSIVE;
+     swapInfo.preTransform           = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+     swapInfo.compositeAlpha         = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;

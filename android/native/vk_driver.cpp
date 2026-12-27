@@ -26,7 +26,7 @@ static void* g_vk_gipa = nullptr;
 static char g_vk_summary[256] = "Vulkan driver: System (default)";
 static char g_vk_gpu[128] = "unknown";
 
-extern "C" void* dmc5GetVulkanInstanceProcAddr(void) { return g_vk_gipa; }
+extern "C" __attribute__((visibility("default"))) void* dmc5GetVulkanInstanceProcAddr(void) { return g_vk_gipa; }
 extern "C" const char* dmc5GetVulkanDriverSummary(void) { return g_vk_summary; }
 extern "C" const char* dmc5GetDetectedGpu(void) { return g_vk_gpu; }
 
