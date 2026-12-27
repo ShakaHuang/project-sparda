@@ -148,7 +148,10 @@ f.write_text(f.read_text() + '\n// tm: called by the bridge (gfx/d3d11_bridge.cp
 D = "src/d3d11/d3d11_device.cpp"
 import re
 for feat in ("independentBlend", "multiViewport", "shaderImageGatherExtended", "dualSrcBlend", "imageCubeArray",
-             "drawIndirectFirstInstance", "fragmentStoresAndAtomics", "multiDrawIndirect", "tessellationShader"):
+             "drawIndirectFirstInstance", "fragmentStoresAndAtomics", "multiDrawIndirect", "tessellationShader",
+             "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp",
+             "fillModeNonSolid", "sampleRateShading", "shaderClipDistance", "shaderCullDistance",
+             "occlusionQueryPrecise", "fullDrawIndexUint32"):
     m = re.search(r"\n( +enabled\.core\.features\.%s +)= VK_TRUE;" % feat, (args.output / D).read_text())
     if not m:
         raise SystemExit("Patch mismatch: %s: %s" % (D, feat))
@@ -172,6 +175,16 @@ replace(D, "      enabled.core.features.vertexPipelineStoresAndAtomics        = 
         "      if (!f.fragmentStoresAndAtomics) m += \" fragmentStoresAndAtomics\";\n"
         "      if (!f.multiDrawIndirect) m += \" multiDrawIndirect\";\n"
         "      if (!f.tessellationShader) m += \" tessellationShader\";\n"
+      "      if (!f.geometryShader) m += \" geometryShader\";\n"
+      "      if (!f.shaderStorageImageWriteWithoutFormat) m += \" shaderStorageImageWriteWithoutFormat\";\n"
+      "      if (!f.depthClamp) m += \" depthClamp\";\n"
+      "      if (!f.depthBiasClamp) m += \" depthBiasClamp\";\n"
+      "      if (!f.fillModeNonSolid) m += \" fillModeNonSolid\";\n"
+      "      if (!f.sampleRateShading) m += \" sampleRateShading\";\n"
+      "      if (!f.shaderClipDistance) m += \" shaderClipDistance\";\n"
+      "      if (!f.shaderCullDistance) m += \" shaderCullDistance\";\n"
+      "      if (!f.occlusionQueryPrecise) m += \" occlusionQueryPrecise\";\n"
+      "      if (!f.fullDrawIndexUint32) m += \" fullDrawIndexUint32\";\n"
         "      if (!supported.extTransformFeedback.transformFeedback) m += \" transformFeedback\";\n"
         "      if (!m.empty()) Logger::warn(str::format(\"tm: GPU lacks optional features:\", m));\n"
         "    }\n"
