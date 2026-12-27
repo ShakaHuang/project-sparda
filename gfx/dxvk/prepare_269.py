@@ -492,7 +492,9 @@ replace(
 # 14. Mali: make forced FL11 features optional (same set as gfx/dxvk/prepare.py native)
 for _feat in ("independentBlend", "shaderImageGatherExtended", "multiDrawIndirect",
               "geometryShader", "depthClamp", "depthBiasClamp", "sampleRateShading",
-              "occlusionQueryPrecise", "fullDrawIndexUint32", "robustBufferAccess"):
+              "occlusionQueryPrecise", "fullDrawIndexUint32", "robustBufferAccess",
+                          "dualSrcBlend", "fillModeNonSolid", "multiViewport",
+                          "shaderClipDistance", "shaderCullDistance", "textureCompressionBC"):
     replace("src/dxvk/dxvk_device_info.cpp",
             f"ENABLE_FEATURE(core.features, {_feat}, true)",
             f"ENABLE_FEATURE(core.features, {_feat}, false)")

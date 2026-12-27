@@ -151,7 +151,7 @@ for feat in ("independentBlend", "multiViewport", "shaderImageGatherExtended", "
              "drawIndirectFirstInstance", "fragmentStoresAndAtomics", "multiDrawIndirect", "tessellationShader",
              "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp",
              "fillModeNonSolid", "sampleRateShading", "shaderClipDistance", "shaderCullDistance",
-             "occlusionQueryPrecise", "fullDrawIndexUint32"):
+             "occlusionQueryPrecise", "fullDrawIndexUint32", "textureCompressionBC"):
     m = re.search(r"\n( +enabled\.core\.features\.%s +)= VK_TRUE;" % feat, (args.output / D).read_text())
     if not m:
         raise SystemExit("Patch mismatch: %s: %s" % (D, feat))
