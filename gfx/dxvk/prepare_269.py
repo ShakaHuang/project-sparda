@@ -271,6 +271,50 @@ replace(
     "    uint32_t count = (options.minSwapchainLatency || minImageCount >= 3u) ? minImageCount : (minImageCount + 1);",
 )
 
+# 9b. Mesa PanVK: retry swapchain with plainer parameters on failure
+replace(
+    "src/dxvk/dxvk_presenter.cpp",
+    """    if ((status = m_vkd->vkCreateSwapchainKHR(m_vkd->device(), &swapInfo, nullptr, &m_swapchain))) {
+      Logger::err(str::format("Presenter: Failed to create Vulkan swapchain: ", status));
+      return status;
+    }""",
+    """    {
+      const auto& sc = caps.surfaceCapabilities;
+      Logger::info(str::format("Presenter: caps minImg=", sc.minImageCount, " maxImg=", sc.maxImageCount,
+        " curExtent=", sc.currentExtent.width, "x", sc.currentExtent.height,
+        " minExtent=", sc.minImageExtent.width, "x", sc.minImageExtent.height,
+        " maxExtent=", sc.maxImageExtent.width, "x", sc.maxImageExtent.height,
+        " transforms=", uint32_t(sc.supportedTransforms), " curTransform=", uint32_t(sc.currentTransform),
+        " alpha=", uint32_t(sc.supportedCompositeAlpha), " usage=", uint32_t(sc.supportedUsageFlags)));
+      status = m_vkd->vkCreateSwapchainKHR(m_vkd->device(), &swapInfo, nullptr, &m_swapchain);
+      for (int attempt = 1; status && attempt <= 4; attempt++) {
+        Logger::warn(str::format("Presenter: swapchain attempt ", attempt - 1, " failed: ", status, ", retrying plainer"));
+        if (attempt == 1) {
+          if (!(sc.supportedCompositeAlpha & swapInfo.compositeAlpha))
+            swapInfo.compositeAlpha = VkCompositeAlphaFlagBitsKHR(sc.supportedCompositeAlpha & -int32_t(sc.supportedCompositeAlpha));
+          if (!(sc.supportedTransforms & swapInfo.preTransform))
+            swapInfo.preTransform = sc.currentTransform;
+        } else if (attempt == 2) {
+          swapInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+          m_presentMode = VK_PRESENT_MODE_FIFO_KHR;
+          swapInfo.minImageCount = sc.minImageCount;
+        } else if (attempt == 3) {
+          swapInfo.imageUsage &= sc.supportedUsageFlags;
+          if (!swapInfo.imageUsage)
+            swapInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        } else {
+          swapInfo.pNext = nullptr;
+          swapInfo.flags = 0;
+        }
+        status = m_vkd->vkCreateSwapchainKHR(m_vkd->device(), &swapInfo, nullptr, &m_swapchain);
+      }
+      if (status) {
+        Logger::err(str::format("Presenter: Failed to create Vulkan swapchain: ", status));
+        return status;
+      }
+    }""",
+)
+
 # 10. Android/ARM64: portable prefetch shim, 32 MiB chunk cap, AND thread-safety lock in import*Resource()
 replace(
     "src/dxvk/dxvk_memory.cpp",
