@@ -322,7 +322,9 @@ public class Launcher extends Activity {
 
         String vram = p.getString(PREF_VRAM_MB, "auto");
         int vStr = R.string.vram_auto;
-        if ("2048".equals(vram)) vStr = R.string.vram_2g;
+        if ("512".equals(vram)) vStr = R.string.vram_512m;
+        else if ("1024".equals(vram)) vStr = R.string.vram_1g;
+        else if ("2048".equals(vram)) vStr = R.string.vram_2g;
         else if ("3072".equals(vram)) vStr = R.string.vram_3g;
         else if ("4096".equals(vram)) vStr = R.string.vram_4g;
         else if ("6144".equals(vram)) vStr = R.string.vram_6g;
@@ -964,7 +966,7 @@ public class Launcher extends Activity {
         vramBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_VRAM_MB, "auto");
-            String next = "auto".equals(cur) ? "2048" : "2048".equals(cur) ? "3072"
+            String next = "auto".equals(cur) ? "512" : "512".equals(cur) ? "1024" : "1024".equals(cur) ? "2048" : "2048".equals(cur) ? "3072"
                     : "3072".equals(cur) ? "4096" : "4096".equals(cur) ? "6144" : "auto";
             p.edit().putString(PREF_VRAM_MB, next).apply();
             updateSettingButtons();

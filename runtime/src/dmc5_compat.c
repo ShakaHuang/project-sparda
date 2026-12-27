@@ -1577,7 +1577,7 @@ static uint64_t dmc5_vram_budget_bytes(void)
     const char *env = getenv("W64_VRAM_MB");
     if (env && *env) {
         long mb = strtol(env, NULL, 10);
-        if (mb >= 1024 && mb <= 16384)
+        if (mb >= 512 && mb <= 16384)
             return (uint64_t)mb << 20;
     }
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
