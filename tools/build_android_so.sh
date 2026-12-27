@@ -36,4 +36,5 @@ fi
 if [ -f "$ROOT/third_party/turnip/libvulkan_turnip.so" ]; then
   cp "$ROOT/third_party/turnip/libvulkan_turnip.so" "$J/libvulkan_turnip.so"
 fi
+sh "$ROOT/tools/build_bcn_layer.sh" "$NDK" "$J" "$CMAKE" "$NINJA"
 ls -lh "$J"

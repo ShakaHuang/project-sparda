@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 #ifdef DMC5_ADRENOTOOLS
 #include <adrenotools/driver.h>
 #include <vulkan/vulkan.h>
@@ -136,7 +137,59 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 }
 #endif
 
-extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
+#ifdef DMC5_ADRENOTOOLS
+/* System driver without BC textures (e.g. Mali-G615 r44): enable the bundled bcn_layer. */
+static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
+
+static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, const VkAllocationCallbacks* a, VkInstance* out) {
+    auto real = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
+    std::vector<const char*> layers(ci->ppEnabledLayerNames, ci->ppEnabledLayerNames + ci->enabledLayerCount);
+    layers.push_back("VK_LAYER_BCN_BCnLayer");
+    VkInstanceCreateInfo copy = *ci;
+    copy.enabledLayerCount = static_cast<uint32_t>(layers.size());
+    copy.ppEnabledLayerNames = layers.data();
+    VkResult r = real(&copy, a, out);
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] vkCreateInstance with BCn layer -> %d", r);
+    return r == VK_ERROR_LAYER_NOT_PRESENT ? real(ci, a, out) : r;
+}
+
+static PFN_vkVoidFunction VKAPI_CALL bcnGipa(VkInstance inst, const char* name) {
+    if (inst == VK_NULL_HANDLE && std::strcmp(name, "vkCreateInstance") == 0)
+        return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateInstance);
+    return g_sys_gipa(inst, name);
+}
+
+static bool systemLacksBc() {
+    void* lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) return false;
+    g_sys_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
+    if (!g_sys_gipa) return false;
+    auto create = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
+    VkApplicationInfo app{};
+    app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app.apiVersion = VK_API_VERSION_1_1;
+    VkInstanceCreateInfo ci{};
+    ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    ci.pApplicationInfo = &app;
+    VkInstance inst = VK_NULL_HANDLE;
+    if (!create || create(&ci, nullptr, &inst) != VK_SUCCESS) return false;
+    auto devs = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(g_sys_gipa(inst, "vkEnumeratePhysicalDevices"));
+    auto feats = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures>(g_sys_gipa(inst, "vkGetPhysicalDeviceFeatures"));
+    auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(g_sys_gipa(inst, "vkDestroyInstance"));
+    bool lacks = false;
+    uint32_t n = 1;
+    VkPhysicalDevice dev = VK_NULL_HANDLE;
+    if (devs && feats && devs(inst, &n, &dev) >= 0 && n > 0) {
+        VkPhysicalDeviceFeatures f{};
+        feats(dev, &f);
+        lacks = !f.textureCompressionBC;
+    }
+    if (destroy) destroy(inst, nullptr);
+    return lacks;
+}
+#endif
+
+static void selectVulkanDriver(const char* tempDir) {
 #ifdef DMC5_ADRENOTOOLS
     const char* turboEnv = std::getenv("DMC5_ADRENO_TURBO");
     if (turboEnv && std::atoi(turboEnv) != 0) {
@@ -150,7 +203,7 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
     if (!detectedGpu.empty()) std::snprintf(g_vk_gpu, sizeof(g_vk_gpu), "%s", detectedGpu.c_str());
 
     Dl_info dli{};
-    if (!dladdr(reinterpret_cast<const void*>(&dmc5LoadCustomVulkanDriver), &dli) || !dli.dli_fname) return;
+    if (!dladdr(reinterpret_cast<const void*>(&selectVulkanDriver), &dli) || !dli.dli_fname) return;
     std::string hooks(dli.dli_fname);
     auto slash = hooks.rfind('/');
     if (slash == std::string::npos) return;
@@ -229,5 +282,15 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
 #else
     (void)tempDir;
     setSummary("Vulkan driver: System (libadrenotools disabled)", "");
+#endif
+}
+
+extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
+    selectVulkanDriver(tempDir);
+#ifdef DMC5_ADRENOTOOLS
+    if (!g_vk_gipa && systemLacksBc()) {
+        g_vk_gipa = reinterpret_cast<void*>(bcnGipa);
+        std::strncat(g_vk_summary, " + BCn layer", sizeof(g_vk_summary) - std::strlen(g_vk_summary) - 1);
+    }
 #endif
 }
