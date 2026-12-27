@@ -38,7 +38,7 @@ fi
 if [ ! -f turnip/libvulkan_turnip.so ]; then
   echo "fetch Mesa Turnip v26.0.0-R8 GMEM"
   mkdir -p turnip
-  TMPZIP=$(mktemp /tmp/turnip.XXXXXX.zip)
+  TMPZIP=$(mktemp "${TMPDIR:-/tmp}/turnip.XXXXXX.zip")
   if curl -fsSL -o "$TMPZIP" "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v26.0.0-rc08/Turnip_v26.0.0_R8_Gmem.zip"; then
     python3 -c 'import zipfile, sys; z=zipfile.ZipFile(sys.argv[1]); n=[x for x in z.namelist() if x.endswith(".so")][0]; open(sys.argv[2],"wb").write(z.read(n))' "$TMPZIP" turnip/libvulkan_turnip.so
   else
