@@ -693,9 +693,9 @@ public class Launcher extends Activity {
             pages[i] = new LinearLayout(this);
             pages[i].setOrientation(LinearLayout.VERTICAL);
             GradientDrawable panel = new GradientDrawable();
-            panel.setCornerRadius(dp(16));
-            panel.setColor(Color.argb(165, 8, 8, 12));
-            panel.setStroke(dp(1), Color.argb(120, 218, 56, 58));
+            panel.setCornerRadius(dp(8));
+            panel.setColor(Color.argb(200, 12, 12, 16));
+            panel.setStroke(dp(1), Color.argb(60, 255, 255, 255));
             pages[i].setBackground(panel);
             pages[i].setPadding(dp(10), dp(10), dp(10), dp(10));
             pages[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
@@ -818,7 +818,7 @@ public class Launcher extends Activity {
         settingsRow3.addView(hudBtn, wp);
         settingsRow3.addView(turboBtn, wp);
         settingsRow3.addView(perfLogBtn, wp);
-        pages[5].addView(settingsRow3);
+        pages[4].addView(settingsRow3);
 
         LinearLayout settingsRow4 = new LinearLayout(this);
         settingsRow4.setOrientation(LinearLayout.HORIZONTAL);
@@ -850,7 +850,7 @@ public class Launcher extends Activity {
         settingsRow4.addView(cpuBtn, wp);
         settingsRow4.addView(shaderBtn, wp);
         settingsRow4.addView(aspectBtn, wp);
-        pages[5].addView(settingsRow4);
+        pages[4].addView(settingsRow4);
 
         LinearLayout settingsRow5 = new LinearLayout(this);
         settingsRow5.setOrientation(LinearLayout.HORIZONTAL);
@@ -1048,9 +1048,9 @@ public class Launcher extends Activity {
                 pages[i].animate().alpha(1f).translationX(0).setDuration(280).start();
             }
             GradientDrawable mb = new GradientDrawable();
-            mb.setCornerRadius(dp(10));
-            mb.setColor(sel ? Color.rgb(170, 26, 34) : Color.argb(170, 16, 16, 22));
-            mb.setStroke(dp(1), sel ? Color.rgb(240, 90, 96) : Color.argb(140, 90, 90, 110));
+            mb.setCornerRadius(dp(6));
+            mb.setColor(sel ? Color.rgb(196, 30, 42) : Color.argb(190, 20, 20, 26));
+            mb.setStroke(dp(1), sel ? Color.rgb(196, 30, 42) : Color.argb(50, 255, 255, 255));
             menuBtns[i].setBackground(mb);
             menuBtns[i].setTextColor(Color.WHITE);
             menuBtns[i].setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
@@ -1063,19 +1063,20 @@ public class Launcher extends Activity {
             Button b = (Button) v;
             boolean isPlay = (b == play);
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(14));
-            bg.setColor(isPlay ? Color.rgb(190, 30, 40) : Color.rgb(26, 26, 34));
-            bg.setStroke(dp(1), isPlay ? Color.rgb(230, 70, 80) : Color.rgb(52, 52, 66));
+            bg.setCornerRadius(dp(6));
+            bg.setColor(isPlay ? Color.rgb(196, 30, 42) : Color.argb(215, 22, 22, 28));
+            bg.setStroke(dp(1), isPlay ? Color.rgb(230, 70, 80) : Color.argb(45, 255, 255, 255));
             b.setBackground(bg);
             b.setTextColor(Color.rgb(237, 237, 242));
             b.setAllCaps(false);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, isPlay ? 16 : 13);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, isPlay ? 17 : 14);
+            b.setGravity(android.view.Gravity.CENTER_VERTICAL | (isPlay ? android.view.Gravity.CENTER : android.view.Gravity.START));
             if (isPlay) b.setTypeface(Typeface.DEFAULT_BOLD);
-            b.setPadding(dp(6), dp(12), dp(6), dp(12));
+            b.setPadding(dp(16), dp(13), dp(16), dp(13));
             ViewGroup.LayoutParams lp = b.getLayoutParams();
             if (lp instanceof LinearLayout.LayoutParams) {
                 LinearLayout.LayoutParams ll = (LinearLayout.LayoutParams) lp;
-                ll.setMargins(dp(3), dp(3), dp(3), dp(3));
+                ll.setMargins(dp(2), dp(2), dp(2), dp(2));
                 b.setLayoutParams(ll);
             }
         } else if (v instanceof ViewGroup) {
