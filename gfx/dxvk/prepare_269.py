@@ -488,6 +488,18 @@ replace(
           m_device->hpPipelineCache(), 1, &info, nullptr, &pipeline);""",
 )
 
+
+# 14. Mali: make forced FL11 features optional (same set as gfx/dxvk/prepare.py native)
+for _feat in ("independentBlend", "shaderImageGatherExtended", "multiDrawIndirect",
+              "geometryShader", "depthClamp", "depthBiasClamp", "sampleRateShading",
+              "occlusionQueryPrecise", "fullDrawIndexUint32", "robustBufferAccess"):
+    replace("src/dxvk/dxvk_device_info.cpp",
+            f"ENABLE_FEATURE(core.features, {_feat}, true)",
+            f"ENABLE_FEATURE(core.features, {_feat}, false)")
+replace("src/dxvk/dxvk_device_info.cpp",
+        "ENABLE_FEATURE(vk11, shaderDrawParameters, true)",
+        "ENABLE_FEATURE(vk11, shaderDrawParameters, false)")
+
 # Record SHA256 of prepare_269.py for incremental builds
 sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
 (dst / "PREPARE_269_SHA256").write_text(sha + "\n")

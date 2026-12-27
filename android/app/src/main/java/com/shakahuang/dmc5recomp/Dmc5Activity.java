@@ -30,6 +30,7 @@ import java.io.InputStream;
  */
 public class Dmc5Activity extends SDLActivity {
     private PadView padView;
+    private android.view.View loadingOverlay;
     private String touchMode = "auto";
     private static volatile Vibrator sVibrator;
 
@@ -161,6 +162,7 @@ public class Dmc5Activity extends SDLActivity {
             mLayout.addView(padView,
                     new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             mSurface.requestFocus();
+            showLoading();
         }
 
         /* Accessible saves in Android/media/<pkg>/saves */
@@ -319,6 +321,60 @@ public class Dmc5Activity extends SDLActivity {
             else mSurface.getHolder().setFixedSize(sw, sh);
             nativeSetenv("W64_RENDER_SIZE", sw + "x" + sh);
         }
+    }
+
+
+    /* Loading overlay: shown until native reports FPS > 0 (first frames presented). */
+    private void showLoading() {
+        if (mLayout == null) return;
+        RelativeLayout ov = new RelativeLayout(this);
+        ov.setBackgroundColor(Color.BLACK);
+        android.widget.ImageView bg = new android.widget.ImageView(this);
+        bg.setImageResource(R.drawable.loading_bg);
+        bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        ov.addView(bg, new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setId(android.view.View.generateViewId());
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(16f);
+        tv.setGravity(android.view.Gravity.CENTER);
+        tv.setShadowLayer(6f, 0f, 2f, Color.BLACK);
+        RelativeLayout.LayoutParams tlp = new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        tlp.bottomMargin = 48;
+        ov.addView(tv, tlp);
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+        RelativeLayout.LayoutParams plp = new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        plp.addRule(RelativeLayout.ABOVE, tv.getId());
+        ov.addView(pb, plp);
+        ov.setClickable(true);
+        mLayout.addView(ov, new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        loadingOverlay = ov;
+        final long t0 = System.currentTimeMillis();
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (loadingOverlay == null) return;
+                long sec = (System.currentTimeMillis() - t0) / 1000;
+                int fps10 = 0;
+                try { fps10 = nativeGetFpsTenths(); } catch (Throwable ignored) { }
+                if (fps10 > 0 || sec > 180) {
+                    android.view.View v = loadingOverlay;
+                    loadingOverlay = null;
+                    v.animate().alpha(0f).setDuration(400).withEndAction(() -> {
+                        if (mLayout != null) mLayout.removeView(v);
+                    }).start();
+                    return;
+                }
+                tv.setText("Loading... " + sec + "s\nFirst boot can take a while, please wait");
+                h.postDelayed(this, 500);
+            }
+        }, 500);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
