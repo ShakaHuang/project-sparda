@@ -25,6 +25,7 @@
 #define ERROR_ALREADY_EXISTS 183
 
 uint64_t w64_thread_id(void);
+unsigned long w64_perf_cpu_mask(void);
 
 /* ------------------------------------------------------------------ heap */
 /* 16-byte header holding the size, so HeapSize/HeapReAlloc are exact and the
@@ -1399,6 +1400,10 @@ static void *thread_main(void *arg)
     char tname[16];
     snprintf(tname, sizeof tname, "g_%llx", (unsigned long long)(t->start & 0xFFFFFFFFull));
     prctl(PR_SET_NAME, tname, 0, 0, 0);
+    { unsigned long m = w64_perf_cpu_mask();
+      if (m) { cpu_set_t set; CPU_ZERO(&set);
+               for (int i = 0; i < 32; i++) if (m & (1ul << i)) CPU_SET(i, &set);
+               sched_setaffinity(0, sizeof set, &set); } }
     pthread_mutex_lock(&t->obj->mu);
     t->obj->linux_tid = ktid;
     int apply_nice = t->obj->has_nice;

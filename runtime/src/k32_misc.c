@@ -306,6 +306,48 @@ static void CreatePipe_(CPU *c) { w64_set_last_error(5); RET(0); }
 static void SetNamedPipeHandleState_(CPU *c) { RET(0); }
 static void EnumResourceNamesW_(CPU *c) { RET(0); }
 
+/* Bitmask of performance cores (>=50% max cpu_capacity, fallback >=70% max freq).
+ * 0 = no pinning (homogeneous SoC, non-Android, or W64_PIN_PERF=0). */
+unsigned long w64_perf_cpu_mask(void)
+{
+    static unsigned long cached = ~0ul;
+    if (cached != ~0ul) return cached;
+    cached = 0;
+#ifdef __ANDROID__
+    const char *env = getenv("W64_PIN_PERF");
+    if (env && atoi(env) == 0) return cached;
+    long online = sysconf(_SC_NPROCESSORS_ONLN);
+    if (online < 1) online = 4;
+    if (online > 32) online = 32;
+    uint64_t vals[32] = { 0 }, max_v = 0;
+    int have = 0, thresh_pct = 50;
+    for (int pass = 0; pass < 2 && have != (int)online; pass++) {
+        have = 0; max_v = 0; thresh_pct = pass ? 70 : 50;
+        for (int i = 0; i < (int)online; i++) {
+            char path[128];
+            snprintf(path, sizeof path, pass
+                ? "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq"
+                : "/sys/devices/system/cpu/cpu%d/cpu_capacity", i);
+            FILE *f = fopen(path, "r");
+            if (!f) continue;
+            unsigned long long v = 0;
+            if (fscanf(f, "%llu", &v) == 1 && v > 0) { vals[i] = v; if (v > max_v) max_v = v; have++; }
+            fclose(f);
+        }
+    }
+    if (have == (int)online && max_v > 0) {
+        unsigned long mask = 0; int perf = 0;
+        for (int i = 0; i < (int)online; i++)
+            if (vals[i] * 100ull >= max_v * (uint64_t)thresh_pct) { mask |= 1ul << i; perf++; }
+        if (perf >= 2 && perf < (int)online) {
+            cached = mask;
+            w64_log("[cpu] pinning game threads to perf cores mask=0x%lx (%d/%ld)", mask, perf, online);
+        }
+    }
+#endif
+    return cached;
+}
+
 int w64_reported_cpus(void)
 {
     static int cached = 0;
