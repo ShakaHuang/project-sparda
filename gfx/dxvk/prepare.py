@@ -151,11 +151,13 @@ for feat in ("independentBlend", "multiViewport", "shaderImageGatherExtended", "
              "drawIndirectFirstInstance", "fragmentStoresAndAtomics", "multiDrawIndirect", "tessellationShader",
              "geometryShader", "shaderStorageImageWriteWithoutFormat", "depthClamp", "depthBiasClamp",
              "fillModeNonSolid", "sampleRateShading", "shaderClipDistance", "shaderCullDistance",
-             "occlusionQueryPrecise", "fullDrawIndexUint32"):
+             "occlusionQueryPrecise", "fullDrawIndexUint32", "robustBufferAccess"):
     m = re.search(r"\n( +enabled\.core\.features\.%s +)= VK_TRUE;" % feat, (args.output / D).read_text())
     if not m:
         raise SystemExit("Patch mismatch: %s: %s" % (D, feat))
     replace(D, m.group(1) + "= VK_TRUE;", m.group(1) + "= supported.core.features.%s;" % feat)
+replace(D, "    enabled.shaderDrawParameters.shaderDrawParameters             = VK_TRUE;",
+        "    enabled.shaderDrawParameters.shaderDrawParameters             = supported.shaderDrawParameters.shaderDrawParameters;")
 replace(D, "      enabled.extTransformFeedback.transformFeedback              = VK_TRUE;\n      enabled.extTransformFeedback.geometryStreams                = VK_TRUE;",
         "      enabled.extTransformFeedback.transformFeedback              = supported.extTransformFeedback.transformFeedback;\n"
         "      enabled.extTransformFeedback.geometryStreams                = supported.extTransformFeedback.geometryStreams;")
@@ -185,10 +187,23 @@ replace(D, "      enabled.core.features.vertexPipelineStoresAndAtomics        = 
       "      if (!f.shaderCullDistance) m += \" shaderCullDistance\";\n"
       "      if (!f.occlusionQueryPrecise) m += \" occlusionQueryPrecise\";\n"
       "      if (!f.fullDrawIndexUint32) m += \" fullDrawIndexUint32\";\n"
+      "      if (!f.robustBufferAccess) m += \" robustBufferAccess\";\n"
+      "      if (!supported.shaderDrawParameters.shaderDrawParameters) m += \" shaderDrawParameters\";\n"
         "      if (!supported.extTransformFeedback.transformFeedback) m += \" transformFeedback\";\n"
         "      if (!m.empty()) Logger::warn(str::format(\"tm: GPU lacks optional features:\", m));\n"
         "    }\n"
         "    return enabled;")
+
+# tm: log every required feature the GPU lacks (diagnosis, one build)
+import re as _re
+_f = args.output / "src/dxvk/dxvk_adapter.cpp"; _s = _f.read_text()
+_s = _s.replace("  bool DxvkAdapter::checkFeatureSupport(const DxvkDeviceFeatures& required) const {\n    return ",
+  "  bool DxvkAdapter::checkFeatureSupport(const DxvkDeviceFeatures& required) const {\n"
+  "    auto tmChk = [] (bool sup, bool req, const char* n) { if (req && !sup) Logger::warn(str::format(\"tm: required feature missing: \", n)); return sup || !req; };\n    return ")
+_s = _re.sub(r"\(m_deviceFeatures\.([\w.]+)\s*\|\| !required\.([\w.]+)\)", r'tmChk(m_deviceFeatures.\1, required.\2, "\1")', _s)
+_s = _s.replace("\n        && (tmChk", "\n        & (tmChk")
+assert "tmChk" in _s
+_f.write_text(_s)
 
 # ---- House Party: Win32 waitable objects through the recompiled runtime ---------------------
 # DXVK native has no Win32 events, so the frame latency waitable object (Unity's flip-model
