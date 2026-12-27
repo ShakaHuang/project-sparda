@@ -588,7 +588,7 @@ public class Launcher extends Activity {
             .apply();
     }
 
-    private static native String nativeGpuProbe();
+    private static native String nativeGpuProbe(String mode, String dir, String lib, String name, String tmp);
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
@@ -729,9 +729,16 @@ public class Launcher extends Activity {
         row.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pages[0].addView(row);
         Button gpuBtn = new Button(this);
-        gpuBtn.setText("GPU Test (system driver)");
+        gpuBtn.setText("GPU Test (selected driver)");
         gpuBtn.setOnClickListener(v -> {
-            try { System.loadLibrary("gpuprobe"); status.setText(nativeGpuProbe()); }
+            try {
+                System.loadLibrary("gpuprobe");
+                SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
+                status.setText(cd != null
+                    ? nativeGpuProbe("custom", cd.dirPath, cd.libName, cd.name, getCacheDir().getAbsolutePath())
+                    : nativeGpuProbe(p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"), null, null, null, getCacheDir().getAbsolutePath()));
+            }
             catch (Throwable e) { status.setText("GPU probe failed: " + e); }
         });
         pages[0].addView(gpuBtn);

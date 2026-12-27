@@ -205,6 +205,8 @@ static bool systemLacksBc() {
 #endif
 
 static void selectVulkanDriver(const char* tempDir) {
+    g_vk_gipa = nullptr;
+    std::snprintf(g_vk_summary, sizeof(g_vk_summary), "Vulkan driver: System (default)");
 #ifdef DMC5_ADRENOTOOLS
     const char* turboEnv = std::getenv("DMC5_ADRENO_TURBO");
     if (turboEnv && std::atoi(turboEnv) != 0) {
