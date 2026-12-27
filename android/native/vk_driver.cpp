@@ -339,6 +339,7 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
     selectVulkanDriver(tempDir);
 #ifdef DMC5_ADRENOTOOLS
     if (!g_vk_gipa && systemLacksBc()) {
+        setenv("BCN_TRANSCODE_TO_ASTC", "1", 0);
         g_vk_gipa = reinterpret_cast<void*>(bcnGipa);
         std::strncat(g_vk_summary, " + BCn layer", sizeof(g_vk_summary) - std::strlen(g_vk_summary) - 1);
     }
