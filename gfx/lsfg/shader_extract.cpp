@@ -8,6 +8,10 @@
 #include <fstream>
 #include <sys/stat.h>
 #include <unordered_map>
+#include <exception>
+#include <dxbc_modinfo.h>
+#include <dxbc_module.h>
+#include <dxbc_reader.h>
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "hp-lsfg", __VA_ARGS__)
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "hp-lsfg", __VA_ARGS__)
 namespace {
@@ -72,6 +76,50 @@ bool write_file(const std::string &path, const std::vector<uint8_t> &data) {
   f.write(reinterpret_cast<const char *>(data.data()), data.size());
   return f.good();
 }
+// Translate one DXBC compute shader to SPIR-V (DXVK's translator,
+// third_party/dxbc). Bindings come out in DXVK slot ranges (UBO, sampler,
+// SRV, UAV), which renumber_bindings then densifies in that order.
+bool translate_dxbc(const std::vector<uint8_t> &dxbc, std::vector<uint8_t> *spirv) {
+  if (dxbc.size() < 32 || std::memcmp(dxbc.data(), "DXBC", 4) != 0) return false;
+  try {
+    dxvk::DxbcReader reader(reinterpret_cast<const char *>(dxbc.data()), dxbc.size());
+    dxvk::DxbcModule module(reader);
+    const dxvk::DxbcModuleInfo info{}; // compute: no tessellation / xfb
+    dxvk::SpirvCodeBuffer code = module.compile(info, "lsfg");
+    if (code.size() < 20 || code.size() % 4) return false;
+    spirv->assign(code.data(), code.data() + code.size());
+    return true;
+  } catch (const std::exception &e) {
+    LOGE("dxbc translate failed: %s", e.what());
+  } catch (...) {
+    LOGE("dxbc translate failed");
+  }
+  return false;
+}
+
+// The regular Lossless.dll has no precompiled SPIR-V, only DXBC at the base
+// ids. Translate those into the FP32 set. Returns count written, -1 on
+// write failure.
+int write_translated_set(const Blobs &blobs, const std::string &dir) {
+  std::string sub = dir + "/" + kSubdir(hp_lsfg::Cache::Fp32);
+  if (mkdir(sub.c_str(), 0700) != 0 && errno != EEXIST) return -1;
+  int done = 0;
+  for (uint32_t base : kBaseIds) {
+    auto it = blobs.find(base);
+    if (it == blobs.end()) continue;
+    std::vector<uint8_t> blob;
+    if (!translate_dxbc(it->second, &blob) || !renumber_bindings(blob)) {
+      LOGE("cannot translate DXBC resource %u", base);
+      continue;
+    }
+    char path[512];
+    std::snprintf(path, sizeof(path), "%s/%u.spv", sub.c_str(), base + kOffset(hp_lsfg::Cache::Fp32));
+    if (!write_file(path, blob)) return -1;
+    ++done;
+  }
+  return done;
+}
+
 // Returns count written, or -1 on write failure.
 int write_set(const Blobs &blobs, const std::string &dir, hp_lsfg::Cache c) {
   std::string sub = dir + "/" + kSubdir(c);
@@ -102,8 +150,16 @@ int extract(const std::string &dll_path, const std::string &cache_dir) {
   int fp32 = write_set(blobs, cache_dir, Cache::Fp32);
   if (fp32 < 0) return -4;
   if (fp32 != static_cast<int>(sizeof(kBaseIds) / sizeof(kBaseIds[0]))) {
-    LOGE("FP32 SPIR-V set incomplete (%d), DLL too old?", fp32);
-    return -2;
+    // No (complete) precompiled SPIR-V: the regular DLL. Translate its DXBC.
+    LOGI("FP32 SPIR-V set incomplete (%d), translating DXBC", fp32);
+    fp32 = write_translated_set(blobs, cache_dir);
+    if (fp32 < 0) return -4;
+    if (fp32 != static_cast<int>(sizeof(kBaseIds) / sizeof(kBaseIds[0]))) {
+      LOGE("DXBC set incomplete (%d), DLL too old?", fp32);
+      return -2;
+    }
+    LOGI("translated fp32=%d", fp32);
+    return 0;
   }
   int fp16 = write_set(blobs, cache_dir, Cache::Fp16);
   LOGI("extracted fp32=%d fp16=%d", fp32, fp16);
