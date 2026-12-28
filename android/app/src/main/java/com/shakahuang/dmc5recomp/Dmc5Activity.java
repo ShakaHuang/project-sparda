@@ -119,7 +119,58 @@ public class Dmc5Activity extends SDLActivity {
         }
     }
 
+    @Override 
+    /* Runs on SDLThread via getArguments(), immediately before SDL_main.
+       onCreate()'s setenv calls race the SDL thread started by super.onCreate(),
+       so W64_RENDER_SIZE could still be unset when native reads it. */
+    private void applyRenderEnvEarly() {
+        try {
+            android.content.Intent in = getIntent();
+            SharedPreferences prefs = getSharedPreferences(Launcher.PREFS, MODE_PRIVATE);
+            String aspectMode = (in != null && in.hasExtra("aspect_mode")) ? in.getStringExtra("aspect_mode") : prefs.getString(Launcher.PREF_ASPECT, "full");
+            String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
+            int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
+            nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
+            int aspNum = 0, aspDen = 0;
+            if ("16_9".equals(aspectMode)) { aspNum = 16; aspDen = 9; }
+            else if ("16_10".equals(aspectMode)) { aspNum = 16; aspDen = 10; }
+            else if ("4_3".equals(aspectMode)) { aspNum = 4; aspDen = 3; }
+            boolean forceAspect = aspNum > 0;
+            DisplayMetrics dm = new DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            int dispW = Math.max(dm.widthPixels, dm.heightPixels), dispH = Math.min(dm.widthPixels, dm.heightPixels);
+            int viewW = dispW, viewH = dispH;
+            if (forceAspect) {
+                if (dispW * aspDen > dispH * aspNum) { viewH = dispH; viewW = Math.round((float) dispH * aspNum / (float) aspDen); }
+                else if (dispW * aspDen < dispH * aspNum) { viewW = dispW; viewH = Math.round((float) dispW * aspDen / (float) aspNum); }
+            }
+            if (!"native".equals(resMode) || forceAspect) {
+                int maxW = "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
+                if ("4_3".equals(aspectMode) && !"native".equals(resMode)) {
+                    maxW = "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
+                }
+                int sw = Math.min(viewW, maxW);
+                sw = Math.max(640, (sw / 4) * 4);
+                int sh = Math.max(360, Math.round((float) sw * viewH / viewW / 4f) * 4);
+                if ("16_9".equals(aspectMode)) {
+                    if (sw == 1920) sh = 1080; else if (sw == 1600) sh = 900; else if (sw == 1280) sh = 720; else if (sw == 960) sh = 540;
+                } else if ("16_10".equals(aspectMode)) {
+                    if (sw == 1920) sh = 1200; else if (sw == 1600) sh = 1000; else if (sw == 1280) sh = 800; else if (sw == 960) sh = 600;
+                } else if ("4_3".equals(aspectMode)) {
+                    if (sw == 1440) sh = 1080; else if (sw == 1200) sh = 900; else if (sw == 960) sh = 720; else if (sw == 800) sh = 600;
+                }
+                boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
+                nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
+                nativeSetenv("W64_OUTPUT_SIZE", viewW + "x" + viewH);
+                nativeSetenv("W64_RENDER_SIZE", sw + "x" + sh);
+                Log.i("DMC5Recomp", "early render env " + sw + "x" + sh + " res=" + resMode + " aspect=" + aspectMode);
+            }
+        } catch (Throwable t) {
+            Log.w("DMC5Recomp", "applyRenderEnvEarly failed: " + t);
+        }
+    }
     @Override protected String[] getArguments() {
+        applyRenderEnvEarly();
         String g = getIntent() != null ? getIntent().getStringExtra("game_dir") : null;
         String u = getIntent() != null ? getIntent().getStringExtra("user_dir") : null;
         String userPath = u != null ? u : Launcher.userDir(this).getAbsolutePath();

@@ -851,6 +851,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     const char *rs = getenv("W64_RENDER_SIZE");
     if (rs) sscanf(rs, "%dx%d", &g_sw, &g_sh);
     if (g_sw < g_sh) { int t = g_sw; g_sw = g_sh; g_sh = t; }
+    w64_log("[diag] W64_RENDER_SIZE=%s screen=%dx%d", rs ? rs : "(null)", g_sw, g_sh);
     const char *fps_env = getenv("W64_FPS_CAP");
     int parsed_fps = (fps_env && *fps_env) ? atoi(fps_env) : 60;
     int fps_cap = (parsed_fps == 30 || parsed_fps == 48 || parsed_fps == 60) ? parsed_fps : 60;
