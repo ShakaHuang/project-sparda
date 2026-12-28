@@ -119,7 +119,6 @@ public class Dmc5Activity extends SDLActivity {
         }
     }
 
-    @Override 
     /* Runs on SDLThread via getArguments(), immediately before SDL_main.
        onCreate()'s setenv calls race the SDL thread started by super.onCreate(),
        so W64_RENDER_SIZE could still be unset when native reads it. */
