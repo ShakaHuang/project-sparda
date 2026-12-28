@@ -177,13 +177,15 @@ static PFN_vkVoidFunction VKAPI_CALL sysGipaNext(VkInstance inst, const char* na
 
 static PFN_vkVoidFunction VKAPI_CALL sysGdpa(VkDevice dev, const char* name) {
     if (!g_sys_gdpa && g_sys_gipa)
-        g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
-    return g_sys_gdpa ? g_sys_gdpa(dev, name) : nullptr;
+        g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(g_bcn_instance, "vkGetDeviceProcAddr"));
+    auto f = g_sys_gdpa ? g_sys_gdpa(dev, name) : nullptr;
+    fprintf(stderr, "[bcn] nextGdpa(%s) gdpa=%p -> %p\n", name, (void*)g_sys_gdpa, (void*)f);
+    return f;
 }
 
 static PFN_vkVoidFunction VKAPI_CALL sysGpdpa(VkInstance inst, const char* name) {
     auto gpdpa = reinterpret_cast<PFN_GetPhysicalDeviceProcAddr>(
-        g_sys_gipa(VK_NULL_HANDLE, "vkGetPhysicalDeviceProcAddr"));
+        g_sys_gipa(inst ? inst : g_bcn_instance, "vkGetPhysicalDeviceProcAddr"));
     if (gpdpa) return gpdpa(inst, name);
     return g_sys_gipa(inst, name);
 }
@@ -227,7 +229,7 @@ static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCr
         }
     }
     if (!g_sys_gdpa)
-        g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
+        g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(g_bcn_instance, "vkGetDeviceProcAddr"));
     VkLayerDeviceLink dlink{nullptr, sysGipaNext, sysGdpa};
     VkLayerDeviceCreateInfo dchain{};
     dchain.sType = VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO;
