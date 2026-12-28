@@ -14,6 +14,7 @@
  */
 #define _GNU_SOURCE
 #include "w64.h"
+#include <dirent.h>
 #include <dlfcn.h>
 #include <link.h>
 #include <pthread.h>
@@ -54,9 +55,43 @@ static pfn_adpf_update g_adpf_update = NULL;
 static pfn_adpf_report g_adpf_report = NULL;
 static int64_t g_adpf_target_ns = 0;
 
+/* The busiest threads of this process by CPU time so far: the game's main and worker
+ * threads and DXVK's, not just the one that calls Present. */
+static size_t adpf_busy_tids(int32_t *out, size_t max)
+{
+    unsigned long long ticks[16];
+    size_t n = 0;
+    DIR *d = opendir("/proc/self/task");
+    if (!d) return 0;
+    if (max > 16) max = 16;
+    for (struct dirent *e; (e = readdir(d));) {
+        int tid = atoi(e->d_name);
+        if (tid <= 0) continue;
+        char path[64], line[512];
+        snprintf(path, sizeof path, "/proc/self/task/%d/stat", tid);
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        char *p = fgets(line, sizeof line, f) ? strrchr(line, ')') : NULL;
+        fclose(f);
+        unsigned long long ut = 0, st = 0;
+        if (!p || sscanf(p + 1, " %*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &ut, &st) != 2) continue;
+        unsigned long long t = ut + st;
+        size_t i = n < max ? n++ : max;
+        if (i == max) { if (t <= ticks[max - 1]) continue; i = max - 1; }
+        for (; i > 0 && ticks[i - 1] < t; i--) { ticks[i] = ticks[i - 1]; out[i] = out[i - 1]; }
+        ticks[i] = t;
+        out[i] = tid;
+    }
+    closedir(d);
+    return n;
+}
+
 static void host_adpf_report_frame(int64_t actual_ns, int64_t target_ns)
 {
     if (actual_ns <= 0 || target_ns <= 0) return;
+    /* Wait until past the loading screens, so the CPU-time ranking reflects gameplay threads. */
+    static unsigned frames = 0;
+    if (!g_adpf_init && ++frames < 1800) return;
     if (__builtin_expect(!g_adpf_init, 0)) {
         g_adpf_init = 1;
         const char *en = getenv("DMC5_ADPF");
@@ -72,10 +107,14 @@ static void host_adpf_report_frame(int64_t actual_ns, int64_t target_ns)
         APerformanceHintManager *mgr = get_mgr ? get_mgr() : NULL;
         if (mgr && create_s && g_adpf_report) {
             int32_t tid = (int32_t)syscall(SYS_gettid);
-            g_adpf_sess = create_s(mgr, &tid, 1, target_ns);
+            int32_t tids[8];
+            size_t nt = adpf_busy_tids(tids, 8);
+            if (nt) g_adpf_sess = create_s(mgr, tids, nt, target_ns);
+            if (!g_adpf_sess) { nt = 1; g_adpf_sess = create_s(mgr, &tid, 1, target_ns); }
             if (g_adpf_sess) {
                 g_adpf_target_ns = target_ns;
-                w64_log("[adpf] session active (tid=%d, target=%.2f ms)", tid, target_ns / 1e6);
+                w64_log("[adpf] session active (%zu threads, present tid=%d, target=%.2f ms)", nt, tid, target_ns / 1e6);
+                for (size_t i = 0; i < nt; i++) w64_log("[adpf] tid[%zu]=%d", i, tids[i]);
             } else {
                 w64_log("[adpf] createSession returned NULL (device/ROM unsupported)");
             }
