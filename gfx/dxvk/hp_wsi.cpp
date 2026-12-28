@@ -42,7 +42,7 @@ uint32_t g_buf_w = 0, g_buf_h = 0;
 // output size so the swapchain blit upscales instead of SurfaceFlinger.
 bool present_upscale(uint32_t* ow, uint32_t* oh) {
     const char* e = getenv("HP_PRESENT_FSR");
-    if (!e || e[0] != '1') return false;
+    if (e && e[0] == '0') return false;
     const char* o = getenv("W64_OUTPUT_SIZE");
     int w = 0, h = 0;
     if (!o || sscanf(o, "%dx%d", &w, &h) != 2 || w <= 0 || h <= 0) return false;
@@ -258,12 +258,6 @@ void getWindowSize(HWND window, uint32_t* w, uint32_t* h) {
 void resizeWindow(HWND window, DxvkWindowState*, uint32_t w, uint32_t h) {
     std::lock_guard<std::mutex> l(g_mu);
 #ifdef __ANDROID__
-        if (g_screen_fixed && w && h && (w > g_screen_w || h > g_screen_h)) {
-            if ((uint64_t)w * g_screen_h >= (uint64_t)h * g_screen_w) { h = (uint32_t)((uint64_t)h * g_screen_w / w); w = g_screen_w; }
-            else { w = (uint32_t)((uint64_t)w * g_screen_h / h); h = g_screen_h; }
-            if (!w) w = 1;
-            if (!h) h = 1;
-        }
     if (g_window && window) { set_geometry(g_window, w, h); g_buf_w = w; g_buf_h = h; }
 #else
     (void)window; (void)w; (void)h;

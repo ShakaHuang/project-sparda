@@ -445,53 +445,14 @@ void w64_native_call(CPU *c, uint64_t fn)
         w64_log("[dxgi] CreateSwapChain %ux%u fmt %u, %u buffers, effect %u, flags %#x, windowed %u, hwnd %#llx",
                 rd32(A(2)), rd32(A(2) + 4), rd32(A(2) + 16), rd32(A(2) + 40), rd32(A(2) + 64), rd32(A(2) + 68), rd32(A(2) + 56),
                 (unsigned long long)rd64(A(2) + 48));
-        { /* clamp swapchain to render size */
-            int rw = 0, rh = 0; const char *rs = getenv("W64_RENDER_SIZE");
-            if (rs) sscanf(rs, "%dx%d", &rw, &rh);
-            uint32_t w = rd32(A(2)), h = rd32(A(2) + 4);
-            if (rw > 0 && rh > 0 && w && h && (w > (uint32_t)rw || h > (uint32_t)rh)) {
-                if ((uint64_t)w * rh >= (uint64_t)h * rw) { h = (uint32_t)((uint64_t)h * rw / w); w = rw; }
-                else { w = (uint32_t)((uint64_t)w * rh / h); h = rh; }
-                if (!w) w = 1;
-                if (!h) h = 1;
-                w64_log("[dxgi] clamp swapchain to %ux%u", w, h);
-                *(uint32_t *)(uintptr_t)A(2) = w; *(uint32_t *)(uintptr_t)(A(2) + 4) = h;
-            }
-        }
         goto generic;
     case NK_CREATE_SC_HWND:     /* (this, device, hwnd, DXGI_SWAP_CHAIN_DESC1*, fullscreen desc*, output, out) */
         w64_log("[dxgi] CreateSwapChainForHwnd %#llx: %ux%u fmt %u, %u buffers, scaling %u, effect %u, flags %#x, fullscreen desc %s windowed %u",
                 (unsigned long long)A(2), rd32(A(3)), rd32(A(3) + 4), rd32(A(3) + 8), rd32(A(3) + 24), rd32(A(3) + 28),
                 rd32(A(3) + 32), rd32(A(3) + 40), A(4) ? "yes" : "no", A(4) ? rd32(A(4) + 16) : 1);
-                { /* clamp swapchain to render size */
-            int rw = 0, rh = 0; const char *rs = getenv("W64_RENDER_SIZE");
-            if (rs) sscanf(rs, "%dx%d", &rw, &rh);
-            uint32_t w = rd32(A(3)), h = rd32(A(3) + 4);
-            if (rw > 0 && rh > 0 && w && h && (w > (uint32_t)rw || h > (uint32_t)rh)) {
-                if ((uint64_t)w * rh >= (uint64_t)h * rw) { h = (uint32_t)((uint64_t)h * rw / w); w = rw; }
-                else { w = (uint32_t)((uint64_t)w * rh / h); h = rh; }
-                if (!w) w = 1;
-                if (!h) h = 1;
-                w64_log("[dxgi] clamp swapchain to %ux%u", w, h);
-                *(uint32_t *)(uintptr_t)A(3) = w; *(uint32_t *)(uintptr_t)(A(3) + 4) = h;
-            }
-        }
         goto generic;
     case NK_RESIZE_BUFFERS:     /* (this, count, w, h, fmt, flags) */
         w64_log("[dxgi] ResizeBuffers(%u, %ux%u, fmt %u, flags %#x)", AU(1), AU(2), AU(3), AU(4), AU(5));
-                { /* clamp swapchain to render size */
-            int rw = 0, rh = 0; const char *rs = getenv("W64_RENDER_SIZE");
-            if (rs) sscanf(rs, "%dx%d", &rw, &rh);
-            uint32_t w = AU(2), h = AU(3);
-            if (rw > 0 && rh > 0 && w && h && (w > (uint32_t)rw || h > (uint32_t)rh)) {
-                if ((uint64_t)w * rh >= (uint64_t)h * rw) { h = (uint32_t)((uint64_t)h * rw / w); w = rw; }
-                else { w = (uint32_t)((uint64_t)w * rh / h); h = rh; }
-                if (!w) w = 1;
-                if (!h) h = 1;
-                w64_log("[dxgi] clamp swapchain to %ux%u", w, h);
-                c->r8 = w; c->r9 = h;
-            }
-        }
         goto generic;
     generic:
     default:
