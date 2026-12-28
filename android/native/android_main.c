@@ -575,36 +575,66 @@ static void enforce_dmc5_resolution(const char *path, int sw, int sh, int res_id
 /* RE Engine's own render scale (the PC ini key is ImageQualityRate). The game keeps a 1920x1080
  * swapchain, so scale the 3D render by launcher width / 1920, times the menu's Image Quality.
  * The in-game slider goes down to 50%. */
-static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
+static void set_dmc5_key(const char *path, const char *key, const char *val)
 {
-    int imgq = 5;                                   /* menu index: 0 = 50% ... 5 = 100% */
-    const char *q = gfx_env ? strstr(gfx_env, "imgq=") : NULL;
-    if (q) imgq = atoi(q + 5);
-    double rate = (50 + 10 * imgq) / 100.0 * (sw < 1920 ? sw / 1920.0 : 1.0);
-    if (rate < 0.5) rate = 0.5;
-
     FILE *f = fopen(path, "rb");
     if (!f) return;
     char tmp[1600], line[1024];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *o = fopen(tmp, "wb");
     if (!o) { fclose(f); return; }
-    int written = 0;
+    size_t kl = strlen(key);
+    int written = 0, in_sec = 0;
     while (fgets(line, sizeof line, f)) {
-        if (!strncmp(line, "ImageQualityRate=", 17)) continue;
+        if (line[0] == '[') in_sec = !strncmp(line, "[RenderConfig]", 14);
+        else if (in_sec && !strncmp(line, key, kl) && line[kl] == '=') continue;
         fputs(line, o);
         if (!written && !strncmp(line, "[RenderConfig]", 14)) {
-            fprintf(o, "ImageQualityRate=%.4f\r\n", rate);
+            if (!strchr(line, '\n')) fputs("\r\n", o);
+            fprintf(o, "%s=%s\r\n", key, val);
             written = 1;
         }
     }
-    if (!written) fprintf(o, "\r\n[RenderConfig]\r\nImageQualityRate=%.4f\r\n", rate);
+    if (!written) fprintf(o, "\r\n[RenderConfig]\r\n%s=%s\r\n", key, val);
     int bad = ferror(f) || ferror(o);
     fclose(f);
     if (fclose(o) != 0) bad = 1;
-    if (bad || rename(tmp, path) != 0) { unlink(tmp); w64_log("[android] ImageQualityRate update failed"); return; }
-    w64_log("[android] ImageQualityRate=%.4f (launcher width %d)", rate, sw);
+    if (bad || rename(tmp, path) != 0) { unlink(tmp); w64_log("[android] %s update failed", key); }
 }
+
+static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
+{
+    int imgq = 5;                                   /* menu index: 0 = 50% ... 5 = 100% */
+    const char *q = gfx_env ? strstr(gfx_env, "imgq=") : NULL;
+    if (q) imgq = atoi(q + 5);
+    double rate = (50 + 10 * imgq) / 100.0 * (sw < 1920 ? sw / 1920.0 : 1.0);
+    /* The in-game slider moves in 10% steps; an off-step value (0.6667) may be why the game
+     * resets it to 1. */
+    int step = (int)(rate * 10.0 + 0.5);
+    if (step < 5) step = 5;
+    if (step > 15) step = 15;
+    char v[16];
+    snprintf(v, sizeof v, "%d.%d", step / 10, step % 10);
+    set_dmc5_key(path, "ImageQualityRate", v);
+    w64_log("[android] ImageQualityRate=%s (launcher width %d)", v, sw);
+}
+
+/* Display keys follow the launcher on every start; the game rewrites them on its own. */
+static void enforce_dmc5_display(const char *path, int res_idx, const char *gfx_env)
+{
+    const char *q = gfx_env ? strstr(gfx_env, "winmode=") : NULL;
+    int window = q && atoi(q + 8) == 0;
+    /* Android has one surface, so Fullscreen and Borderless both map to "FullScreen". */
+    set_dmc5_key(path, "WindowMode", window ? "Normal" : "FullScreen");
+    set_dmc5_key(path, "FullScreenMode", window ? "false" : "true");
+    if (res_idx >= 0) {
+        char v[16];
+        snprintf(v, sizeof v, "%d", res_idx);
+        set_dmc5_key(path, "FullScreenDisplayMode", v);
+    }
+}
+
+#define PICK(t, i) t[(i) < 0 ? 0 : (i) >= (int)(sizeof t / sizeof *t) ? (int)(sizeof t / sizeof *t) - 1 : (i)]
 
 /* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
@@ -615,7 +645,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v9", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v10", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -649,6 +679,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
         enforce_dmc5_resolution(p, sw, sh, res_idx);
         set_dmc5_image_rate(p, sw, gfx_env);
+        enforce_dmc5_display(p, res_idx, gfx_env);
         return;
     }
 
@@ -751,7 +782,41 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         sw, sh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
         winmode, res_idx < 0 ? 0 : res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
     fclose(f);
+
+    /* The game reads these legacy keys, not the PC* ones above. */
+    static const char *const sh_q[] = {"LOW", "STANDARD", "HIGH", "HIGHEST", "HIGHEST"};
+    static const char *const mesh_q[] = {"LOW", "STANDARD", "HIGH", "HIGHEST"};
+    static const char *const tex_q[] = {"LOW", "LOW", "STANDARD", "HIGH", "HIGH", "HIGHEST", "HIGHEST"};
+    static const char *const samp_q[] = {"Bilinear", "Trilinear", "Anisotropic2", "Anisotropic4", "Anisotropic8", "Anisotropic16"};
+    static const char *const aa_q[] = {"NONE", "FXAA", "TAA", "FXAA_TAA"};
+    static const char *const ao_q[] = {"OFF", "LOW", "HIGH"};
+#define ON(x) ((x) == 0 ? "true" : "false")          /* menu booleans: 0 = On */
+    const struct { const char *k, *v; } legacy[] = {
+        {"RenderingMethod", rmethod ? "Interlace" : "Normal"},
+        {"AntiAliasing", PICK(aa_q, aa)},
+        {"MotionBlurEnable", ON(mblur)},
+        {"DepthOfFiledEnable", ON(dof)},
+        {"ShadowQuality", PICK(sh_q, shd)},
+        {"ContactShadowSetting", cshd == 0 ? "ON" : "OFF"},
+        {"DynamicShadowEnable", "true"},
+        {"ShadowCacheEnable", ON(shdcache)},
+        {"TransparentBufferQuality", is_high ? "HIGH" : "STANDARD"},
+        {"MeshQuality", PICK(mesh_q, mesh)},
+        {"TextureQuality", PICK(tex_q, tex)},
+        {"StreamingTextureLoadLevelBias", tex <= 2 ? "1" : "0"},
+        {"SamplerQuality", PICK(samp_q, samp)},
+        {"AOSetting", PICK(ao_q, ao)},
+        {"SSRSetting", refl == 0 ? "CUSTOM" : "OFF"},
+        {"SSSSSetting", ssss == 0 ? "CUSTOM" : "OFF"},
+        {"BloomEnable", ON(bloom)},
+        {"LensFlareEnable", ON(flare)},
+        {"ChromaticAberration", lens ? "true" : "false"},
+        {"ColorSpace", "SRGB"},
+    };
+#undef ON
+    for (size_t i = 0; i < sizeof legacy / sizeof *legacy; i++) set_dmc5_key(p, legacy[i].k, legacy[i].v);
     set_dmc5_image_rate(p, sw, gfx_env);
+    enforce_dmc5_display(p, res_idx, gfx_env);
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }
     w64_log("[android] wrote dmc5config.ini (DX11 Borderless %dx%d, preset=%s, %d fps, rmethod=%d, fsr=%d, tex=%d, low_ram=%d)",
