@@ -87,16 +87,6 @@ static void ci_resolve(char *p)
     snprintf(p, 1024, "%s", out);
 }
 
-/* diagnostic: which config.ini does the game really ask for, and which host file does it get */
-static void log_config_path(const char *win, const char *host)
-{
-    static int left = 40;
-    size_t n = strlen(win);
-    if (n < 10 || strcasecmp(win + n - 10, "config.ini") || left <= 0) return;
-    left--;
-    w64_log("[cfg] %s -> %s (%s)", win, host, access(host, F_OK) ? "missing" : "exists");
-}
-
 void w64_host_path(const char *win, char *out, size_t cap)
 {
     char tmp[1024], norm[1024];
@@ -135,13 +125,11 @@ void w64_host_path(const char *win, char *out, size_t cap)
             struct stat ovst;
             if (lstat(ov, &ovst) == 0) {
                 snprintf(out, cap, "%s", ov);
-                log_config_path(win, out);
                 return;
             }
         }
     }
     snprintf(out, cap, "%s", tmp);
-    log_config_path(win, out);
 }
 
 static void host_path_w(const uint16_t *wn, char *out, size_t cap)

@@ -572,6 +572,40 @@ static void enforce_dmc5_resolution(const char *path, int sw, int sh, int res_id
     w64_log("[android] dmc5config.ini now %dx%d, PCResolution=%d", sw, sh, res_idx);
 }
 
+/* RE Engine's own render scale (the PC ini key is ImageQualityRate). The game keeps a 1920x1080
+ * swapchain, so scale the 3D render by launcher width / 1920, times the menu's Image Quality.
+ * The in-game slider goes down to 50%. */
+static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
+{
+    int imgq = 5;                                   /* menu index: 0 = 50% ... 5 = 100% */
+    const char *q = gfx_env ? strstr(gfx_env, "imgq=") : NULL;
+    if (q) imgq = atoi(q + 5);
+    double rate = (50 + 10 * imgq) / 100.0 * (sw < 1920 ? sw / 1920.0 : 1.0);
+    if (rate < 0.5) rate = 0.5;
+
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    char tmp[1600], line[1024];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    FILE *o = fopen(tmp, "wb");
+    if (!o) { fclose(f); return; }
+    int written = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "ImageQualityRate=", 17)) continue;
+        fputs(line, o);
+        if (!written && !strncmp(line, "[RenderConfig]", 14)) {
+            fprintf(o, "ImageQualityRate=%.4f\r\n", rate);
+            written = 1;
+        }
+    }
+    if (!written) fprintf(o, "\r\n[RenderConfig]\r\nImageQualityRate=%.4f\r\n", rate);
+    int bad = ferror(f) || ferror(o);
+    fclose(f);
+    if (fclose(o) != 0) bad = 1;
+    if (bad || rename(tmp, path) != 0) { unlink(tmp); w64_log("[android] ImageQualityRate update failed"); return; }
+    w64_log("[android] ImageQualityRate=%.4f (launcher width %d)", rate, sw);
+}
+
 /* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
@@ -613,6 +647,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", sw, sh);
     if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
         enforce_dmc5_resolution(p, sw, sh, res_idx);
+        set_dmc5_image_rate(p, sw, gfx_env);
         return;
     }
 
@@ -715,6 +750,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         sw, sh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
         winmode, res_idx < 0 ? 0 : res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
     fclose(f);
+    set_dmc5_image_rate(p, sw, gfx_env);
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }
     w64_log("[android] wrote dmc5config.ini (DX11 Borderless %dx%d, preset=%s, %d fps, rmethod=%d, fsr=%d, tex=%d, low_ram=%d)",
@@ -915,6 +951,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     char scr[32];
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
+    setenv("W64_INI_LOG", "1", 0);   /* diagnostic: log every ini key the game reads */
     seed_dmc5_config(w64_userdir, g_sw, g_sh, fps_cap, preset);
 
     /* Load initial rumble mode and mouse sensitivity from launcher env vars. */
