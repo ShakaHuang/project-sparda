@@ -528,6 +528,50 @@ static void mkdirs(const char *path)
     mkdir(buf, 0777);
 }
 
+/* The game saves dmc5config.ini itself, so an old 1920x1080 can survive there while the launcher
+ * settings (and the seed signature) stay the same. Rewrite only the resolution keys every launch. */
+static void enforce_dmc5_resolution(const char *path, int sw, int sh, int res_idx)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    int write_pc = res_idx >= 0;
+    char line[1024], nw[64], pc[32];
+    snprintf(nw, sizeof nw, "NormalWindowResolution=%d,%d\r\n", sw, sh);
+    snprintf(pc, sizeof pc, "PCResolution=%d\r\n", res_idx);
+    int has_nw = 0, has_pc = 0, has_sec = 0, in_sec = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '[') { in_sec = !strncmp(line, "[RenderConfig]", 14); if (in_sec) has_sec = 1; }
+        else if (in_sec && !strncmp(line, "NormalWindowResolution=", 23)) { has_nw = 1; w64_log("[android] ini before: %.*s", (int)strcspn(line, "\r\n"), line); }
+        else if (in_sec && !strncmp(line, "PCResolution=", 13)) { has_pc = 1; w64_log("[android] ini before: %.*s", (int)strcspn(line, "\r\n"), line); }
+    }
+    if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); return; }
+    char tmp[1600];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    FILE *o = fopen(tmp, "wb");
+    if (!o) { fclose(f); return; }
+    in_sec = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '[') in_sec = !strncmp(line, "[RenderConfig]", 14);
+        if (in_sec && !strncmp(line, "NormalWindowResolution=", 23)) fputs(nw, o);
+        else if (in_sec && !strncmp(line, "PCResolution=", 13)) fputs(write_pc ? pc : line, o);
+        else {
+            fputs(line, o);
+            if (!strncmp(line, "[RenderConfig]", 14)) {
+                if (!strchr(line, '\n')) fputs("\r\n", o);
+                if (!has_nw) fputs(nw, o);
+                if (!has_pc && write_pc) fputs(pc, o);
+            }
+        }
+    }
+    if (!has_sec && (!has_nw || (!has_pc && write_pc)))
+        fprintf(o, "\r\n[RenderConfig]\r\n%s%s", has_nw ? "" : nw, (!has_pc && write_pc) ? pc : "");
+    int bad = ferror(f) || ferror(o);
+    fclose(f);
+    if (fclose(o) != 0) bad = 1;
+    if (bad || rename(tmp, path) != 0) { unlink(tmp); w64_log("[android] dmc5config.ini update failed"); return; }
+    w64_log("[android] dmc5config.ini now %dx%d, PCResolution=%d", sw, sh, res_idx);
+}
+
 /* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
@@ -561,11 +605,15 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         have_sig[n] = 0;
         fclose(mf);
     }
-    if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) return;
-
-    int res_idx = 0;
+    int res_idx = -1;
     for (int i = 0, mw = 0, mh = 0; w64_user32_mode(i, &mw, &mh); i++) {
-        if (mw == sw && mh == sh) res_idx = i;
+        if (mw == sw && mh == sh) { res_idx = i; break; }
+    }
+    if (res_idx < 0)
+        w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", sw, sh);
+    if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
+        enforce_dmc5_resolution(p, sw, sh, res_idx);
+        return;
     }
 
     /* Default: Balanced.
@@ -665,7 +713,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         "[Display]\r\n"
         "HDRmode=0\r\n",
         sw, sh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
-        winmode, res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
+        winmode, res_idx < 0 ? 0 : res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
     fclose(f);
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }
