@@ -146,10 +146,32 @@ static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
 static PFN_vkGetDeviceProcAddr g_sys_gdpa = nullptr;
 
 static VkInstance g_bcn_instance = VK_NULL_HANDLE;
+static VkResult VKAPI_CALL sysCreateDeviceNext(VkPhysicalDevice pd, const VkDeviceCreateInfo* ci,
+                                               const VkAllocationCallbacks* a, VkDevice* out) {
+    auto real = reinterpret_cast<PFN_vkCreateDevice>(g_sys_gipa(g_bcn_instance, "vkCreateDevice"));
+    fprintf(stderr, "[bcn] next vkCreateDevice real=%p exts=%u\n", (void*)real, ci ? ci->enabledExtensionCount : 0);
+    if (ci) for (uint32_t i = 0; i < ci->enabledExtensionCount; i++)
+        fprintf(stderr, "[bcn]   ext %s\n", ci->ppEnabledExtensionNames[i]);
+    VkResult r = real ? real(pd, ci, a, out) : VK_ERROR_INITIALIZATION_FAILED;
+    fprintf(stderr, "[bcn] next vkCreateDevice -> %d dev=%p\n", r, out ? (void*)*out : nullptr);
+    return r;
+}
+static VkResult VKAPI_CALL sysCreateInstanceNext(const VkInstanceCreateInfo* ci,
+                                                 const VkAllocationCallbacks* a, VkInstance* out) {
+    auto real = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
+    VkResult r = real(ci, a, out);
+    if (r == VK_SUCCESS && out) g_bcn_instance = *out;
+    fprintf(stderr, "[bcn] next vkCreateInstance -> %d inst=%p\n", r, (void*)g_bcn_instance);
+    return r;
+}
 static PFN_vkVoidFunction VKAPI_CALL sysGipaNext(VkInstance inst, const char* name) {
+    if (std::strcmp(name, "vkCreateInstance") == 0)
+        return reinterpret_cast<PFN_vkVoidFunction>(sysCreateInstanceNext);
+    if (std::strcmp(name, "vkCreateDevice") == 0)
+        return reinterpret_cast<PFN_vkVoidFunction>(sysCreateDeviceNext);
     if (inst == VK_NULL_HANDLE) inst = g_bcn_instance;
     auto f = g_sys_gipa(inst, name);
-    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] nextGipa(%s) -> %p", name, (void*)f);
+    fprintf(stderr, "[bcn] nextGipa(%s, inst=%p) -> %p\n", name, (void*)inst, (void*)f);
     return f;
 }
 
