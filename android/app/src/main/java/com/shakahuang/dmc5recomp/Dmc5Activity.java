@@ -240,11 +240,12 @@ public class Dmc5Activity extends SDLActivity {
 
         nativeSetenv("W64_GFX_PRESET", preset);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
-        nativeSetenv("DXVK_HUD", fpsHud ? "fps" : "");
+        nativeSetenv("DXVK_HUD", fpsHud ? "fps,gpuload,drawcalls,submissions,frametimes" : "");
         nativeSetenv("DMC5_ADRENO_TURBO", adrenoTurbo ? "1" : "0");
         nativeSetenv("W64_PROF", perfLog ? "1" : "0");
         nativeSetenv("HP_STUTTER", perfLog ? "1" : "0");
         nativeSetenv("HP_GPU_PROF", gpuProf ? "1" : "0");
+        nativeSetenv("DMC5_ADPF", "0");
         nativeSetenv("HP_MAX_FRAME_LATENCY", String.valueOf(frameQueue));
         nativeSetenv("HP_TBDR_SAFE", tbdrSafe ? "1" : "0");
         nativeSetenv("DMC5_DXVK_BACKEND", dxvkVer != null ? dxvkVer : "1.9.2");
