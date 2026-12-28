@@ -645,6 +645,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     }
     if (res_idx < 0)
         w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", sw, sh);
+    { const char *e = getenv("W64_PCRES"); if (e && *e) res_idx = atoi(e); }
     if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
         enforce_dmc5_resolution(p, sw, sh, res_idx);
         set_dmc5_image_rate(p, sw, gfx_env);
