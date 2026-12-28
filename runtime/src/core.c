@@ -1012,6 +1012,17 @@ static void *profiler(void *arg)
                 if (va >= HLE_SENTINEL(0) && va < HLE_SENTINEL(W64_SENT_SLOTS)) nm = g_slots[(va - HLE_SENTINEL(0)) / 8].name;
                 w64_log("[prof-main] %5.1f%% %#llx %s", 100.0 * (double)mtopn[k] / (double)(main_act ? main_act : 1),
                         (unsigned long long)va, nm ? nm : "");
+                /* Dump code around the hottest samples, to tell a spin-wait from real work.
+                 * A sample may not be a block or instruction boundary, so start 16 bytes early. */
+                if (k < 4 && va >= w64_image_base && va < w64_image_base + w64_image_size) {
+                    uint64_t start = va >= w64_image_base + 16 ? va - 16 : va;
+                    uint64_t left = w64_image_base + w64_image_size - start;
+                    int len = left < 64 ? (int)left : 64;
+                    char hex[129];
+                    for (int b = 0; b < len; b++) snprintf(hex + 2 * b, 3, "%02x", ((const uint8_t *)(uintptr_t)start)[b]);
+                    w64_log("[prof-code] va=%#llx start=%#llx off=%u %s", (unsigned long long)va,
+                            (unsigned long long)start, (unsigned)(va - start), hex);
+                }
             }
             memset(g_prof, 0, sizeof g_prof);
             memset(g_prof_main, 0, sizeof g_prof_main);
