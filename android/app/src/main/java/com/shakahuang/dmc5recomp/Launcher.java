@@ -216,7 +216,7 @@ public class Launcher extends Activity {
     }
 
     private String driverLabel(SharedPreferences p) {
-        String mode = p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto");
+        String mode = p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system");
         if ("turnip".equals(mode)) return getString(R.string.drv_turnip);
         if ("system".equals(mode)) return getString(R.string.drv_system);
         VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
@@ -350,13 +350,13 @@ public class Launcher extends Activity {
     private void cycleDriver() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         List<String> modes = new ArrayList<>();
+        modes.add("system");
         modes.add("auto");
         modes.add("turnip");
-        modes.add("system");
         for (VulkanDriverManager.CustomDriver d : VulkanDriverManager.list(this)) {
             modes.add("custom:" + d.id);
         }
-        String cur = p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto");
+        String cur = p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system");
         int idx = modes.indexOf(cur);
         String next = modes.get((idx + 1) % modes.size());
         p.edit().putString(VulkanDriverManager.PREF_DRIVER_MODE, next).apply();
@@ -416,7 +416,7 @@ public class Launcher extends Activity {
           .append(" rumble=").append(p.getInt(PREF_RUMBLE, 3))
           .append(" preset=").append(p.getString(PREF_PRESET, defaultPreset()))
           .append(" fps=").append(p.getInt(PREF_FPS, defaultFps()))
-          .append(" driver=").append(p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"))
+          .append(" driver=").append(p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system"))
           .append(" touch=").append(p.getString(PREF_TOUCH, "auto"))
           .append(" hud=").append(p.getBoolean(PREF_FPS_HUD, false))
           .append(" turbo=").append(p.getBoolean(PREF_ADRENO_TURBO, false))
@@ -752,7 +752,7 @@ public class Launcher extends Activity {
                 VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
                 status.setText(cd != null
                     ? nativeGpuProbe("custom", cd.dirPath, cd.libName, cd.name, getCacheDir().getAbsolutePath())
-                    : nativeGpuProbe(p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"), null, null, null, getCacheDir().getAbsolutePath()));
+                    : nativeGpuProbe(p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system"), null, null, null, getCacheDir().getAbsolutePath()));
             }
             catch (Throwable e) { status.setText("GPU probe failed: " + e); }
         });
@@ -807,7 +807,7 @@ public class Launcher extends Activity {
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
             if (cd != null) {
                 VulkanDriverManager.remove(this, cd.id);
-                p.edit().putString(VulkanDriverManager.PREF_DRIVER_MODE, "auto").apply();
+                p.edit().putString(VulkanDriverManager.PREF_DRIVER_MODE, "system").apply();
                 updateSettingButtons();
                 status.setText(R.string.drv_removed);
             }
@@ -1238,7 +1238,7 @@ public class Launcher extends Activity {
             i.putExtra("vk_lib", cd.libName);
             i.putExtra("vk_name", cd.name);
         } else {
-            i.putExtra("vk_driver", p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
+            i.putExtra("vk_driver", p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system"));
         }
         startActivity(i);
     }

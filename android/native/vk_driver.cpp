@@ -143,8 +143,18 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
 
 static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
+static PFN_vkGetDeviceProcAddr g_sys_gdpa = nullptr;
+
+static PFN_vkVoidFunction VKAPI_CALL sysGdpa(VkDevice dev, const char* name) {
+    if (!g_sys_gdpa && g_sys_gipa)
+        g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
+    return g_sys_gdpa ? g_sys_gdpa(dev, name) : nullptr;
+}
 
 static PFN_vkVoidFunction VKAPI_CALL sysGpdpa(VkInstance inst, const char* name) {
+    auto gpdpa = reinterpret_cast<PFN_GetPhysicalDeviceProcAddr>(
+        g_sys_gipa(VK_NULL_HANDLE, "vkGetPhysicalDeviceProcAddr"));
+    if (gpdpa) return gpdpa(inst, name);
     return g_sys_gipa(inst, name);
 }
 
@@ -185,7 +195,17 @@ static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCr
             f2->features.textureCompressionBC = VK_FALSE;
         }
     }
-    VkResult r = g_layer_create_device(pd, ci, a, out);
+    if (!g_sys_gdpa)
+        g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
+    VkLayerDeviceLink dlink{nullptr, g_sys_gipa, sysGdpa};
+    VkLayerDeviceCreateInfo dchain{};
+    dchain.sType = VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO;
+    dchain.pNext = const_cast<void*>(ci->pNext);
+    dchain.function = VK_LAYER_LINK_INFO;
+    dchain.u.pLayerInfo = &dlink;
+    VkDeviceCreateInfo copy = *ci;
+    copy.pNext = &dchain;
+    VkResult r = g_layer_create_device(pd, &copy, a, out);
     if (feats) feats->textureCompressionBC = saved;
     for (int i = 0; i < n2; i++) saved2[i].f->features.textureCompressionBC = saved2[i].v;
     __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] vkCreateDevice (BC stripped=%d) -> %d", (int)saved, (int)r);
@@ -270,7 +290,7 @@ static void selectVulkanDriver(const char* tempDir) {
         drvLib = extLib;
     } else {
         const char* mode = std::getenv("DMC5_VK_DRIVER");
-        if (!mode || !*mode) mode = "auto";
+        if (!mode || !*mode) mode = "system";
         if (std::strcmp(mode, "system") == 0) {
             setSummary("Vulkan driver: System (manual, gpu='%s')", detectedGpu.c_str());
             return;

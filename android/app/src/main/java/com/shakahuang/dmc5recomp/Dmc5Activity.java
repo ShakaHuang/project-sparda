@@ -245,7 +245,7 @@ public class Dmc5Activity extends SDLActivity {
         nativeSetenv("W64_PROF", perfLog ? "1" : "0");
         nativeSetenv("HP_STUTTER", perfLog ? "1" : "0");
         nativeSetenv("HP_GPU_PROF", gpuProf ? "1" : "0");
-        nativeSetenv("DMC5_ADPF", "0");
+        nativeSetenv("DMC5_ADPF", "1");
         nativeSetenv("HP_MAX_FRAME_LATENCY", String.valueOf(frameQueue));
         nativeSetenv("HP_TBDR_SAFE", tbdrSafe ? "1" : "0");
         nativeSetenv("DMC5_DXVK_BACKEND", dxvkVer != null ? dxvkVer : "1.9.2");
@@ -311,7 +311,7 @@ public class Dmc5Activity extends SDLActivity {
                 nativeSetenv("DMC5_VK_DRIVER_LIB", cd.libName);
                 nativeSetenv("DMC5_VK_DRIVER_NAME", cd.name);
             } else {
-                nativeSetenv("DMC5_VK_DRIVER", prefs.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
+                nativeSetenv("DMC5_VK_DRIVER", prefs.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system"));
             }
         }
 

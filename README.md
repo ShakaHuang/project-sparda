@@ -13,6 +13,10 @@ Devil May Cry 5 (PC) running on Android ARM64 through on-device
 x86-64 to ARM64 recompilation. No game data is included; bring
 your own legally obtained copy.
 
+This started as zwaetschge's Android RE Engine recompilation runtime,
+enhanced by XHYN_PH. This fork takes that runtime to Devil May Cry 5.
+
+
 | Item | Detail |
 | --- | --- |
 | Game | Devil May Cry 5, Steam AppID 601150 |
@@ -40,7 +44,7 @@ your own legally obtained copy.
 
 - **PLAY**: game folder status and launch.
 - **DISPLAY**: resolution scale and FPS cap.
-- **DRIVER**: Vulkan driver selection, including custom Turnip.
+- **DRIVER**: Vulkan driver selection. System Vulkan is the default; Auto (Turnip on Adreno 6xx / 7xx <Vk1.3), bundled Turnip, and custom drivers are optional. GPUs without BC texture support (e.g. Mali) get BCn emulation automatically.
 - **SETTINGS**: graphics preset and cache clearing.
 - **LOG**: last run log, copyable for bug reports.
 
@@ -50,6 +54,17 @@ Saves live under the app user folder and survive updates.
 Clearing the JIT cache forces a full recompile on next launch.
 Report problems in the Telegram channel or GitHub Issues, with the LOG tab attached,
 after removing anything personal from it.
+
+## Thanks
+
+Thanks to them, this exists at all:
+
+- **[zwaetschge](https://github.com/zwaetschge)** — the original Android runtime and foundational port work.
+- **[XHYN_PH](https://github.com/XHYN-PH)** — the modifications and enhancements this is based on.
+- Everyone who tested on Mali, Adreno, and Xclipse and sent logs.
+
+Open-source components retain their respective licenses; see LICENSE
+and third-party notices.
 
 Devil May Cry 5 is a trademark of Capcom. This is an unofficial
 fan project with no affiliation.

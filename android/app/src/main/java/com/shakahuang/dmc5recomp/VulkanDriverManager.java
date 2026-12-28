@@ -72,7 +72,7 @@ final class VulkanDriverManager {
     }
 
     static CustomDriver findSelected(Context ctx, SharedPreferences prefs) {
-        String mode = prefs.getString(PREF_DRIVER_MODE, "auto");
+        String mode = prefs.getString(PREF_DRIVER_MODE, "system");
         if (!mode.startsWith("custom:")) return null;
         String want = mode.substring("custom:".length());
         for (CustomDriver d : list(ctx)) {
