@@ -145,6 +145,14 @@ static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
 static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
 static PFN_vkGetDeviceProcAddr g_sys_gdpa = nullptr;
 
+static VkInstance g_bcn_instance = VK_NULL_HANDLE;
+static PFN_vkVoidFunction VKAPI_CALL sysGipaNext(VkInstance inst, const char* name) {
+    if (inst == VK_NULL_HANDLE) inst = g_bcn_instance;
+    auto f = g_sys_gipa(inst, name);
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] nextGipa(%s) -> %p", name, (void*)f);
+    return f;
+}
+
 static PFN_vkVoidFunction VKAPI_CALL sysGdpa(VkDevice dev, const char* name) {
     if (!g_sys_gdpa && g_sys_gipa)
         g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
@@ -165,7 +173,7 @@ static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, con
     g_layer_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
     auto layerCreate = g_layer_gipa ? reinterpret_cast<PFN_vkCreateInstance>(g_layer_gipa(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
     if (!layerCreate) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] layer has no vkCreateInstance"); return real(ci, a, out); }
-    VkLayerInstanceLink link{nullptr, g_sys_gipa, sysGpdpa};
+    VkLayerInstanceLink link{nullptr, sysGipaNext, sysGpdpa};
     VkLayerInstanceCreateInfo chain{};
     chain.sType = VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO;
     chain.pNext = const_cast<void*>(ci->pNext);
@@ -174,6 +182,7 @@ static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, con
     VkInstanceCreateInfo copy = *ci;
     copy.pNext = &chain;
     VkResult r = layerCreate(&copy, a, out);
+    if (r == VK_SUCCESS && out) g_bcn_instance = *out;
     __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] manual chain vkCreateInstance -> %d", r);
     return r;
 }
@@ -197,7 +206,7 @@ static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCr
     }
     if (!g_sys_gdpa)
         g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(VK_NULL_HANDLE, "vkGetDeviceProcAddr"));
-    VkLayerDeviceLink dlink{nullptr, g_sys_gipa, sysGdpa};
+    VkLayerDeviceLink dlink{nullptr, sysGipaNext, sysGdpa};
     VkLayerDeviceCreateInfo dchain{};
     dchain.sType = VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO;
     dchain.pNext = const_cast<void*>(ci->pNext);
