@@ -1022,6 +1022,21 @@ static void *profiler(void *arg)
                     for (int b = 0; b < len; b++) snprintf(hex + 2 * b, 3, "%02x", ((const uint8_t *)(uintptr_t)start)[b]);
                     w64_log("[prof-code] va=%#llx start=%#llx off=%u %s", (unsigned long long)va,
                             (unsigned long long)start, (unsigned)(va - start), hex);
+                    /* `call [rip+disp32]` right before va: name the import it goes through. */
+                    const uint8_t *p = (const uint8_t *)(uintptr_t)va;
+                    if (va >= w64_image_base + 6 && p[-6] == 0xFF && p[-5] == 0x15) {
+                        int32_t disp;
+                        memcpy(&disp, p - 4, 4);
+                        uint64_t iat = va + (uint64_t)(int64_t)disp, target = 0;
+                        if (iat >= w64_image_base && iat + 8 <= w64_image_base + w64_image_size)
+                            memcpy(&target, (const void *)(uintptr_t)iat, 8);
+                        const char *to = "?";
+                        if (target >= HLE_SENTINEL(0) && target < HLE_SENTINEL(W64_SENT_SLOTS))
+                            to = g_slots[(target - HLE_SENTINEL(0)) / 8].name;
+                        else if (target && w64_native_code(target))
+                            to = "native COM";
+                        w64_log("[prof-call] va=%#llx after call to %s", (unsigned long long)va, to ? to : "?");
+                    }
                 }
             }
             memset(g_prof, 0, sizeof g_prof);
