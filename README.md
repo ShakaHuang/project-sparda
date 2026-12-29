@@ -9,13 +9,35 @@
 <a href="https://github.com/ShakaHuang/project-sparda/releases/latest">Download</a>
 </p>
 
-Devil May Cry 5 (PC) running on Android ARM64 through on-device
-x86-64 to ARM64 recompilation. No game data is included; bring
-your own legally obtained copy.
+<p align="center">
+  <img src="https://img.shields.io/github/v/release/ShakaHuang/project-sparda" alt="Latest release" />
+  <img src="https://img.shields.io/github/downloads/ShakaHuang/project-sparda/total" alt="Downloads" />
+  <img src="https://img.shields.io/github/stars/ShakaHuang/project-sparda" alt="Stars" />
+</p>
 
-This started as zwaetschge's Android RE Engine recompilation runtime,
-This project takes that runtime to Devil May Cry 5.
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-ARM64-3DDC84?logo=android&logoColor=white" alt="Android ARM64" />
+  <img src="https://img.shields.io/badge/Vulkan-AC162C?logo=vulkan&logoColor=white" alt="Vulkan" />
+  <img src="https://img.shields.io/badge/DirectX_11-DXVK-76B900" alt="DirectX 11 via DXVK" />
+  <img src="https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=white" alt="C++" />
+  <img src="https://img.shields.io/badge/Java-ED8B00?logo=openjdk&logoColor=white" alt="Java" />
+  <img src="https://img.shields.io/badge/SDL3-173F4F?logo=sdl&logoColor=white" alt="SDL3" />
+  <img src="https://img.shields.io/badge/CMake-064F8C?logo=cmake&logoColor=white" alt="CMake" />
+  <img src="https://img.shields.io/badge/Gradle-02303A?logo=gradle&logoColor=white" alt="Gradle" />
+</p>
 
+
+Devil May Cry 5 (PC) running on Android ARM64. The game's x86-64 code is
+recompiled to ARM64 on the device itself, and its DirectX 11 rendering
+goes through DXVK to Vulkan. No emulator, no streaming.
+
+> [!IMPORTANT]
+> No game files are included. You need your own legally obtained PC copy
+> of Devil May Cry 5.
+
+> [!WARNING]
+> Experimental. Expect crashes, graphical glitches and slow first launches
+> while code compiles.
 
 | Item | Detail |
 | --- | --- |
