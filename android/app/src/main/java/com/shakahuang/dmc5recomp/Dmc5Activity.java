@@ -138,7 +138,6 @@ public class Dmc5Activity extends SDLActivity {
             nativeSetenv("W64_OUTPUT_SIZE", view[0] + "x" + view[1]);
             nativeSetenv("W64_RENDER_SIZE", rs[0] + "x" + rs[1]);
             Log.i("DMC5Recomp", "early render env " + rs[0] + "x" + rs[1] + " res=" + resMode + " aspect=" + aspectMode + " panel=" + panel[0] + "x" + panel[1]);
-            }
         } catch (Throwable t) {
             Log.w("DMC5Recomp", "applyRenderEnvEarly failed: " + t);
         }
