@@ -645,7 +645,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v12", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v13", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -678,8 +678,8 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     { const char *e = getenv("W64_PCRES"); if (e && *e) res_idx = atoi(e); }
     if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
         enforce_dmc5_resolution(p, sw, sh, res_idx);
-        set_dmc5_image_rate(p, sw, gfx_env);
-        enforce_dmc5_display(p, res_idx, gfx_env);
+        /*set_dmc5_image_rate(p, sw, gfx_env);*/
+        /*enforce_dmc5_display(p, res_idx, gfx_env);*/
         return;
     }
 
@@ -818,9 +818,9 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         {"EffectVolume", "1"},
     };
 #undef ON
-    for (size_t i = 0; i < sizeof legacy / sizeof *legacy; i++) set_dmc5_key(p, legacy[i].k, legacy[i].v);
-    set_dmc5_image_rate(p, sw, gfx_env);
-    enforce_dmc5_display(p, res_idx, gfx_env);
+    /* legacy keys off: seed PC* only */
+    /*set_dmc5_image_rate(p, sw, gfx_env);*/
+    /*enforce_dmc5_display(p, res_idx, gfx_env);*/
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }
     w64_log("[android] wrote dmc5config.ini (DX11 Borderless %dx%d, preset=%s, %d fps, rmethod=%d, fsr=%d, tex=%d, low_ram=%d)",
