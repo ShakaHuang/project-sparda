@@ -573,8 +573,8 @@ static void enforce_dmc5_resolution(const char *path, int sw, int sh, int res_id
 }
 
 /* RE Engine's own render scale (the PC ini key is ImageQualityRate). The game keeps a 1920x1080
- * swapchain whatever the launcher resolution is, so scale the 3D render by launcher height / 1080,
- * times the menu's Image Quality. The in-game slider goes down to 50%. */
+ * swapchain, so scale the 3D render by launcher width / 1920, times the menu's Image Quality.
+ * The in-game slider goes down to 50%. */
 static void set_dmc5_key(const char *path, const char *key, const char *val)
 {
     FILE *f = fopen(path, "rb");
@@ -602,14 +602,12 @@ static void set_dmc5_key(const char *path, const char *key, const char *val)
     if (bad || rename(tmp, path) != 0) { unlink(tmp); w64_log("[android] %s update failed", key); }
 }
 
-static void set_dmc5_image_rate(const char *path, int sh, const char *gfx_env)
+static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
 {
     int imgq = 5;                                   /* menu index: 0 = 50% ... 5 = 100% */
     const char *q = gfx_env ? strstr(gfx_env, "imgq=") : NULL;
     if (q) imgq = atoi(q + 5);
-    double base = sh / 1080.0;
-    if (base > 1.0) base = 1.0;                     /* never supersample on a "native" panel */
-    double rate = (50 + 10 * imgq) / 100.0 * base;
+    double rate = (50 + 10 * imgq) / 100.0;   /* output == launcher res now, slider only */
     /* The in-game slider moves in 10% steps; an off-step value (0.6667) may be why the game
      * resets it to 1. */
     int step = (int)(rate * 10.0 + 0.5);
@@ -618,7 +616,7 @@ static void set_dmc5_image_rate(const char *path, int sh, const char *gfx_env)
     char v[16];
     snprintf(v, sizeof v, "%d.%d", step / 10, step % 10);
     set_dmc5_key(path, "ImageQualityRate", v);
-    w64_log("[android] ImageQualityRate=%s (launcher height %d, 3D height about %d)", v, sh, step * 108);
+    w64_log("[android] ImageQualityRate=%s (internal height %d)", v, sw);
 }
 
 /* Display keys follow the launcher on every start; the game rewrites them on its own. */

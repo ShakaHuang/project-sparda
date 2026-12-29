@@ -763,6 +763,34 @@ static uint32_t u32at(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v
 static uint16_t u16at(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
 static uint64_t u64at(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
 
+/* DMC5 writes its output size as a literal 1920x1080 at two call sites (create and resize of the
+ * engine's swapchain), overriding the resolution it just applied from its own options. Rewrite the
+ * immediates to the launcher size. Runs before the JIT hashes .text, so stale translations are not
+ * reused. All four instructions must match, otherwise nothing is touched (other exe version). */
+static void patch_dmc5_output_size(const w64_module_t *exe)
+{
+    static const struct { uint32_t rva; uint8_t op; uint32_t imm; } site[] = {
+        { 0x24b79c9, 0xb9, 1080 }, { 0x24b79d6, 0xb8, 1920 },
+        { 0x24b7ad9, 0xb9, 1080 }, { 0x24b7ae5, 0xb8, 1920 },
+    };
+    const char *s = getenv("W64_SCREEN");
+    int w = 0, h = 0;
+    if (!s || sscanf(s, "%dx%d", &w, &h) != 2 || w < 320 || h < 240 || w > 4096 || h > 4096) return;
+    for (size_t i = 0; i < sizeof site / sizeof *site; i++) {
+        uint8_t want[6] = { 0x41, site[i].op };
+        memcpy(want + 2, &site[i].imm, 4);
+        if (site[i].rva + 6 > exe->size || memcmp((const void *)(uintptr_t)(exe->base + site[i].rva), want, 6)) {
+            w64_log("[dmc5] output size patch skipped: unknown exe at rva %#x", site[i].rva);
+            return;
+        }
+    }
+    for (size_t i = 0; i < sizeof site / sizeof *site; i++) {
+        uint32_t v = (uint32_t)(site[i].op == 0xb8 ? w : h);
+        memcpy((void *)(uintptr_t)(exe->base + site[i].rva + 2), &v, 4);
+    }
+    w64_log("[dmc5] output size patched: 1920x1080 -> %dx%d", w, h);
+}
+
 int w64_load(const char *gamedir)
 {
     /* Reserve the sentinel range so no host allocation can land there. */
@@ -812,6 +840,7 @@ int w64_load(const char *gamedir)
     }
     ht_build();
 #ifdef W64_LAZY_JIT
+    patch_dmc5_output_size(exe);
     { extern int w64_jit_setup(const char *userdir); if (w64_jit_setup(w64_userdir)) return -1; }
 #endif
     return 0;
