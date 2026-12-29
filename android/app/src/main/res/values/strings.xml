@@ -60,8 +60,8 @@
     <string name="fq_3">3 (Smooth)</string>
     <string name="setting_tbdr_safe">TBDR Safe Mode: %1$s</string>
     <string name="setting_dxvk">DXVK: %1$s</string>
-    <string name="dxvk_192">1.9.2 (Stable)</string>
-    <string name="dxvk_269">2.6.9 (GPLALL)</string>
+    <string name="dxvk_192">1.9.2</string>
+    <string name="dxvk_269">2.6.9 (Default)</string>
     <string name="setting_vram">VRAM Budget: %1$s</string>
     <string name="vram_auto">Auto</string>
     <string name="vram_512m">512 MB</string>

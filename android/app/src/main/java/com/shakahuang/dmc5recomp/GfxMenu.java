@@ -40,7 +40,6 @@ final class GfxMenu {
         {"mblur", "Motion Blur", new int[]{0,1}, new String[]{"On","Off"}},
         {"grain", "Film Grain", new int[]{0,1}, new String[]{"On","Off"}},
         {"part", "Particle Light", new int[]{0,1}, new String[]{"On","Off"}},
-        {"vsync", "VSync", new int[]{0,1}, new String[]{"On","Off"}},
     };
 
     private final Activity a;

@@ -311,7 +311,7 @@ public class Launcher extends Activity {
         boolean tbdrSafe = p.getBoolean(PREF_TBDR_SAFE, false);
         tbdrSafeBtn.setText(getString(R.string.setting_tbdr_safe, getString(tbdrSafe ? R.string.opt_on : R.string.opt_off)));
 
-        String dxvkVer = p.getString(PREF_DXVK_VER, "1.9.2");
+        String dxvkVer = p.getString(PREF_DXVK_VER, "2.6.9");
         dxvkBtn.setText(getString(R.string.setting_dxvk, getString("2.6.9".equals(dxvkVer) ? R.string.dxvk_269 : R.string.dxvk_192)));
 
         String asyncMode = p.getString(PREF_DXVK_ASYNC, "gpl_async");
@@ -410,7 +410,7 @@ public class Launcher extends Activity {
           .append(" gpuprof=").append(p.getBoolean(PREF_GPU_PROF, false))
           .append(" fq=").append(p.getInt(PREF_FRAME_QUEUE, 1))
           .append(" tbdrSafe=").append(p.getBoolean(PREF_TBDR_SAFE, false))
-          .append(" dxvk=").append(p.getString(PREF_DXVK_VER, "1.9.2"))
+          .append(" dxvk=").append(p.getString(PREF_DXVK_VER, "2.6.9"))
           .append(" async=").append(p.getString(PREF_DXVK_ASYNC, "gpl_async"))
           .append(" vram=").append(p.getString(PREF_VRAM_MB, "auto"))
           .append(" rumble=").append(p.getInt(PREF_RUMBLE, 3))
@@ -583,7 +583,7 @@ public class Launcher extends Activity {
         if (!isMaliSoc()) return;
         p.edit()
             .putBoolean(PREF_TBDR_SAFE, true)
-            .putString(PREF_DXVK_VER, "1.9.2")
+            .putString(PREF_DXVK_VER, "2.6.9")
             .putString(PREF_DXVK_ASYNC, "gpl_async")
             .putString(PREF_RES, "720")
             .putString(PREF_PRESET, "balanced")
@@ -928,7 +928,7 @@ public class Launcher extends Activity {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit()
                 .putBoolean(PREF_TBDR_SAFE, true)
-                .putString(PREF_DXVK_VER, "1.9.2")
+                .putString(PREF_DXVK_VER, "2.6.9")
                 .putString(PREF_DXVK_ASYNC, "gpl_async")
                 .putString(PREF_RES, "720")
                 .putString(PREF_PRESET, "balanced")
@@ -949,7 +949,7 @@ public class Launcher extends Activity {
         dxvkBtn = new Button(this);
         dxvkBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            String cur = p.getString(PREF_DXVK_VER, "1.9.2");
+            String cur = p.getString(PREF_DXVK_VER, "2.6.9");
             String next = "2.6.9".equals(cur) ? "1.9.2" : "2.6.9";
             p.edit().putString(PREF_DXVK_VER, next).apply();
             updateSettingButtons();
@@ -1226,7 +1226,7 @@ public class Launcher extends Activity {
         i.putExtra("frame_queue", p.getInt(PREF_FRAME_QUEUE, 1));
         i.putExtra("tbdr_safe", p.getBoolean(PREF_TBDR_SAFE, false));
         String overrideDxvk = getIntent() != null ? getIntent().getStringExtra("dxvk_ver") : null;
-        i.putExtra("dxvk_ver", overrideDxvk != null ? overrideDxvk : p.getString(PREF_DXVK_VER, "1.9.2"));
+        i.putExtra("dxvk_ver", overrideDxvk != null ? overrideDxvk : p.getString(PREF_DXVK_VER, "2.6.9"));
         i.putExtra("dxvk_async", p.getString(PREF_DXVK_ASYNC, "gpl_async"));
         i.putExtra("vram_mb", p.getString(PREF_VRAM_MB, "auto"));
         i.putExtra("rumble_mode", p.getInt(PREF_RUMBLE, 3));
