@@ -607,7 +607,7 @@ static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
     int imgq = 5;                                   /* menu index: 0 = 50% ... 5 = 100% */
     const char *q = gfx_env ? strstr(gfx_env, "imgq=") : NULL;
     if (q) imgq = atoi(q + 5);
-    double rate = (50 + 10 * imgq) / 100.0 * (sw < 1920 ? sw / 1920.0 : 1.0);
+    double rate = (50 + 10 * imgq) / 100.0 * (sw / 720.0);
     /* The in-game slider moves in 10% steps; an off-step value (0.6667) may be why the game
      * resets it to 1. */
     int step = (int)(rate * 10.0 + 0.5);
@@ -616,7 +616,7 @@ static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
     char v[16];
     snprintf(v, sizeof v, "%d.%d", step / 10, step % 10);
     set_dmc5_key(path, "ImageQualityRate", v);
-    w64_log("[android] ImageQualityRate=%s (launcher width %d)", v, sw);
+    w64_log("[android] ImageQualityRate=%s (internal height %d)", v, sw);
 }
 
 /* Display keys follow the launcher on every start; the game rewrites them on its own. */
@@ -639,13 +639,13 @@ static void enforce_dmc5_display(const char *path, int res_idx, const char *gfx_
 /* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
-static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, const char *preset)
+static void seed_dmc5_config(const char *userdir, int sw, int sh, int ow, int oh, int fps_cap, const char *preset)
 {
     char dir[1400], p[1500], mp[1500];
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v13", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v14", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -671,15 +671,15 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     }
     int res_idx = -1;
     for (int i = 0, mw = 0, mh = 0; w64_user32_mode(i, &mw, &mh); i++) {
-        if (mw == sw && mh == sh) { res_idx = i; break; }
+        if (mw == ow && mh == oh) { res_idx = i; break; }
     }
     if (res_idx < 0)
-        w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", sw, sh);
+        w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", ow, oh);
     { const char *e = getenv("W64_PCRES"); if (e && *e) res_idx = atoi(e); }
     if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
-        enforce_dmc5_resolution(p, sw, sh, res_idx);
-        /*set_dmc5_image_rate(p, sw, gfx_env);*/
-        /*enforce_dmc5_display(p, res_idx, gfx_env);*/
+        enforce_dmc5_resolution(p, ow, oh, res_idx);
+        set_dmc5_image_rate(p, sh, gfx_env);
+        enforce_dmc5_display(p, res_idx, gfx_env);
         return;
     }
 
@@ -779,7 +779,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         "PCRaytracingAO=0\r\n"
         "[Display]\r\n"
         "HDRmode=0\r\n",
-        sw, sh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
+        ow, oh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
         winmode, res_idx < 0 ? 0 : res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
     fclose(f);
 
@@ -818,9 +818,10 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         {"EffectVolume", "1"},
     };
 #undef ON
-    /* legacy keys off: seed PC* only */
-    /*set_dmc5_image_rate(p, sw, gfx_env);*/
-    /*enforce_dmc5_display(p, res_idx, gfx_env);*/
+    for (size_t i = 0; i < sizeof legacy / sizeof *legacy; i++)
+        set_dmc5_key(p, legacy[i].k, legacy[i].v);
+    set_dmc5_image_rate(p, sh, gfx_env);
+    enforce_dmc5_display(p, res_idx, gfx_env);
     mf = fopen(mp, "wb");
     if (mf) { fputs(want_sig, mf); fclose(mf); }
     w64_log("[android] wrote dmc5config.ini (DX11 Borderless %dx%d, preset=%s, %d fps, rmethod=%d, fsr=%d, tex=%d, low_ram=%d)",
@@ -1001,11 +1002,16 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) { w64_log("[android] SDL_Init: %s", SDL_GetError()); return 1; }
     g_win = SDL_CreateWindow("Devil May Cry 5", 0, 0, SDL_WINDOW_FULLSCREEN);
     if (!g_win) { w64_log("[android] SDL_CreateWindow: %s", SDL_GetError()); return 1; }
-    SDL_GetWindowSizeInPixels(g_win, &g_sw, &g_sh);
+    int panel_w, panel_h;
+    SDL_GetWindowSizeInPixels(g_win, &panel_w, &panel_h);
+    int iw = panel_w, ih = panel_h;
     const char *rs = getenv("W64_RENDER_SIZE");
-    if (rs) sscanf(rs, "%dx%d", &g_sw, &g_sh);
-    if (g_sw < g_sh) { int t = g_sw; g_sw = g_sh; g_sh = t; }
-    w64_log("[diag] W64_RENDER_SIZE=%s screen=%dx%d", rs ? rs : "(null)", g_sw, g_sh);
+    if (rs) sscanf(rs, "%dx%d", &iw, &ih);
+    if (iw < ih) { int t = iw; iw = ih; ih = t; }
+    int ow = 1564, oh = 720;
+    g_sw = ow; g_sh = oh;
+    w64_log("[diag] W64_RENDER_SIZE=%s internal=%dx%d swapchain=%dx%d panel=%dx%d",
+            rs ? rs : "(null)", iw, ih, ow, oh, panel_w, panel_h);
     const char *fps_env = getenv("W64_FPS_CAP");
     int parsed_fps = (fps_env && *fps_env) ? atoi(fps_env) : 60;
     int fps_cap = (parsed_fps == 30 || parsed_fps == 48 || parsed_fps == 60) ? parsed_fps : 60;
@@ -1022,7 +1028,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
     setenv("W64_INI_LOG", "1", 0);   /* diagnostic: log every ini key the game reads */
-    seed_dmc5_config(w64_userdir, g_sw, g_sh, fps_cap, preset);
+    seed_dmc5_config(w64_userdir, iw, ih, ow, oh, fps_cap, preset);
 
     /* Load initial rumble mode and mouse sensitivity from launcher env vars. */
     {
