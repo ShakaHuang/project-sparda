@@ -607,7 +607,7 @@ static void set_dmc5_image_rate(const char *path, int sw, const char *gfx_env)
     int imgq = 5;                                   /* menu index: 0 = 50% ... 5 = 100% */
     const char *q = gfx_env ? strstr(gfx_env, "imgq=") : NULL;
     if (q) imgq = atoi(q + 5);
-    double rate = (50 + 10 * imgq) / 100.0 * (sw / 720.0);
+    double rate = (50 + 10 * imgq) / 100.0;   /* output == launcher res now, slider only */
     /* The in-game slider moves in 10% steps; an off-step value (0.6667) may be why the game
      * resets it to 1. */
     int step = (int)(rate * 10.0 + 0.5);
@@ -1002,7 +1002,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     const char *rs = getenv("W64_RENDER_SIZE");
     if (rs) sscanf(rs, "%dx%d", &iw, &ih);
     if (iw < ih) { int t = iw; iw = ih; ih = t; }
-    int ow = 1564, oh = 720;
+    int ow = iw, oh = ih;   /* swapchain follows launcher; no fixed 1564x720 lock */
     g_sw = ow; g_sh = oh;
     w64_log("[diag] W64_RENDER_SIZE=%s internal=%dx%d swapchain=%dx%d panel=%dx%d",
             rs ? rs : "(null)", iw, ih, ow, oh, panel_w, panel_h);
