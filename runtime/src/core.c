@@ -65,6 +65,29 @@ void w64_log(const char *fmt, ...)
 
 /* Return addresses on the guest stack, filtered to the image: an approximate
  * guest call chain (no frame pointers needed). */
+/* Game-code return addresses on the guest stack, with the code before each call: the values
+ * in module range that follow a CALL. A stack scan, so stale frames can appear. */
+void w64_log_callers(CPU *c, const char *tag)
+{
+    extern __thread uint8_t *w64_teb;
+    uint64_t end = c->rsp + 0x4000;
+    uint64_t top = w64_teb ? rd64((uint64_t)(uintptr_t)w64_teb + 8) : c->rsp + 0x200;
+    if (top > c->rsp && top < end) end = top;
+    int k = 0;
+    for (uint64_t p = c->rsp; k < 12 && p + 8 <= end; p += 8) {
+        uint64_t v = rd64(p);
+        w64_module_t *m = w64_module_by_va(v);
+        if (!m || v <= m->base + 0x1000) continue;
+        const uint8_t *q = (const uint8_t *)(uintptr_t)v;
+        int call = q[-5] == 0xE8 || (q[-6] == 0xFF && q[-5] == 0x15) || (q[-2] == 0xFF && (q[-1] & 0x38) == 0x10) ||
+                   (q[-3] == 0xFF && (q[-2] & 0x38) == 0x10) || (q[-6] == 0xFF && (q[-5] & 0xF8) == 0x90);
+        if (!call) continue;
+        char hex[2 * 112 + 1];
+        for (int b = 0; b < 112; b++) snprintf(hex + 2 * b, 3, "%02x", q[b - 96]);
+        w64_log("[callers] %s #%d ret=%#llx start=ret-96 %s", tag, k++, (unsigned long long)v, hex);
+    }
+}
+
 void w64_backtrace(CPU *c)
 {
     if (!c) return;
