@@ -143,6 +143,7 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
 
 static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
+static PFN_vkGetDeviceProcAddr g_layer_gdpa = nullptr;
 static PFN_vkGetDeviceProcAddr g_sys_gdpa = nullptr;
 
 static VkInstance g_bcn_instance = VK_NULL_HANDLE;
@@ -195,7 +196,8 @@ static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, con
     void* lib = dlopen("libVkLayer_bcn.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] dlopen libVkLayer_bcn.so failed: %s", dlerror()); return real(ci, a, out); }
     g_layer_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
-    auto layerCreate = g_layer_gipa ? reinterpret_cast<PFN_vkCreateInstance>(g_layer_gipa(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
+    g_layer_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(dlsym(lib, "vkGetDeviceProcAddr"));
+    auto layerCreate = g_layer_gipa && g_layer_gdpa ? reinterpret_cast<PFN_vkCreateInstance>(g_layer_gipa(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
     if (!layerCreate) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] layer has no vkCreateInstance"); return real(ci, a, out); }
     VkLayerInstanceLink link{nullptr, sysGipaNext, sysGpdpa};
     VkLayerInstanceCreateInfo chain{};
@@ -249,6 +251,11 @@ static PFN_vkVoidFunction VKAPI_CALL bcnGipa(VkInstance inst, const char* name) 
     if (inst == VK_NULL_HANDLE && std::strcmp(name, "vkCreateInstance") == 0)
         return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateInstance);
     if (inst != VK_NULL_HANDLE && g_layer_gipa) {
+        /* The layer's GIPA does not intercept vkGetDeviceProcAddr (the Android loader
+         * normally does that). Without this DXVK loads device functions straight from
+         * the Mali driver, so BCn images skip the layer and crash libGLES_mali. */
+        if (g_layer_gdpa && std::strcmp(name, "vkGetDeviceProcAddr") == 0)
+            return reinterpret_cast<PFN_vkVoidFunction>(g_layer_gdpa);
         if (auto f = g_layer_gipa(inst, name)) {
             if (std::strcmp(name, "vkCreateDevice") == 0) {
                 g_layer_create_device = reinterpret_cast<PFN_vkCreateDevice>(f);
