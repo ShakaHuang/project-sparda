@@ -14,7 +14,7 @@ x86-64 to ARM64 recompilation. No game data is included; bring
 your own legally obtained copy.
 
 This started as zwaetschge's Android RE Engine recompilation runtime,
-enhanced by XHYN_PH. This fork takes that runtime to Devil May Cry 5.
+This project takes that runtime to Devil May Cry 5.
 
 
 | Item | Detail |
@@ -60,7 +60,6 @@ after removing anything personal from it.
 Thanks to them, this exists at all:
 
 - **[zwaetschge](https://github.com/zwaetschge)** — the original Android runtime and foundational port work.
-- **[XHYN_PH](https://github.com/XHYN-PH)** — the modifications and enhancements this is based on.
 - Everyone who tested on Mali, Adreno, and Xclipse and sent logs.
 
 Open-source components retain their respective licenses; see LICENSE
