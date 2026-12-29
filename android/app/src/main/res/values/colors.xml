@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dmc_ink">#FF050405</color>
+    <color name="dmc_charcoal">#FF121012</color>
+    <color name="dmc_panel">#D90C0A0C</color>
+    <color name="dmc_control">#E6161315</color>
+    <color name="dmc_control_pressed">#F2231A1D</color>
+    <color name="dmc_line">#33EDE8E0</color>
+    <color name="dmc_blood">#FF8A0303</color>
+    <color name="dmc_crimson">#FFC1121F</color>
+    <color name="dmc_glow">#66C1121F</color>
+    <color name="dmc_bone">#FFEDE8E0</color>
+    <color name="dmc_ash">#FF948C8A</color>
+    <color name="dmc_nero">#FF4C8FC4</color>
+    <color name="dmc_v">#FF7A55A0</color>
+</resources>

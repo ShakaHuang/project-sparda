@@ -70,6 +70,7 @@ public class Launcher extends Activity {
     private Button play, importBtn, packBtn, cancelBtn, permBtn, chooseBtn;
     private android.widget.ImageView bgView;
     private LinearLayout[] pages;
+    private View hero;
     private Button[] menuBtns;
     private GfxMenu gfxMenu;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
@@ -614,19 +615,19 @@ public class Launcher extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setPadding(dp(18), dp(20), 0, dp(16));
-        rail.setBackgroundColor(Color.argb(165, 8, 8, 12));
+        rail.setBackgroundColor(getColor(R.color.dmc_panel));
         col.setBackgroundColor(Color.TRANSPARENT);
 
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
-        title.setTextColor(Color.rgb(218, 56, 58));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(getColor(R.color.dmc_bone));
+        Dmc5Ui.type(title, 22, true, 0.08f);
         rail.addView(title);
+        rail.addView(Dmc5Ui.divider(this, getColor(R.color.dmc_crimson)), new LinearLayout.LayoutParams(-1, dp(14)));
 
         TextView credit = new TextView(this);
         credit.setText("Modified and Enhanced by Shaka Huang");
-        credit.setTextColor(Color.rgb(236, 132, 134));
+        credit.setTextColor(getColor(R.color.dmc_ash));
         credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         credit.setPaintFlags(credit.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         credit.setPadding(0, dp(2), 0, dp(4));
@@ -637,7 +638,7 @@ public class Launcher extends Activity {
         rail.addView(credit);
         TextView tg = new TextView(this);
         tg.setText("Telegram: @shakahuangrecomp");
-        tg.setTextColor(Color.rgb(236, 132, 134));
+        tg.setTextColor(getColor(R.color.dmc_nero));
         tg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tg.setPaintFlags(tg.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         tg.setPadding(0, 0, 0, dp(4));
@@ -649,14 +650,19 @@ public class Launcher extends Activity {
 
         TextView sub = new TextView(this);
         sub.setText(getString((!BuildConfig.LAZY_JIT || Dmc5Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME));
-        sub.setTextColor(Color.rgb(182, 174, 170));
+        sub.setTextColor(getColor(R.color.dmc_ash));
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         sub.setPadding(0, 0, 0, dp(14));
         rail.addView(sub);
 
         status = new TextView(this);
-        status.setTextColor(Color.rgb(236, 232, 228));
+        status.setTextColor(getColor(R.color.dmc_bone));
+        status.setShadowLayer(8f, 0f, 2f, getColor(R.color.dmc_ink));
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         status.setPadding(0, 0, 0, dp(8));
+        /* Home leaves the artwork open above the actions. */
+        hero = new View(this);
+        col.addView(hero, new LinearLayout.LayoutParams(-1, 0, 1f));
         col.addView(status);
 
         permBtn = new Button(this);
@@ -684,6 +690,7 @@ public class Launcher extends Activity {
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
+        Dmc5Ui.tint(bar);
         col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)));
 
         String[] menuNames = {"PLAY", "DISPLAY", "DRIVER", "FRAMEGEN", "SETTINGS", "LOG"};
@@ -691,7 +698,7 @@ public class Launcher extends Activity {
         menuBtns = new Button[menuNames.length];
         LinearLayout menuRow = new LinearLayout(this);
         menuRow.setOrientation(LinearLayout.VERTICAL);
-        menuRow.setPadding(0, dp(14), 0, 0);
+        menuRow.setPadding(0, 0, 0, 0);
         for (int i = 0; i < menuNames.length; i++) {
             final int idx = i;
             Button mb = new Button(this);
@@ -702,7 +709,7 @@ public class Launcher extends Activity {
             mb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             mb.setOnClickListener(v -> showPage(idx));
             menuBtns[i] = mb;
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
             mlp.setMargins(0, dp(2), 0, dp(2));
             menuRow.addView(mb, mlp);
         }
@@ -710,13 +717,18 @@ public class Launcher extends Activity {
         for (int i = 0; i < pages.length; i++) {
             pages[i] = new LinearLayout(this);
             pages[i].setOrientation(LinearLayout.VERTICAL);
-            GradientDrawable panel = new GradientDrawable();
-            panel.setCornerRadius(dp(12));
-            panel.setColor(Color.argb(200, 12, 12, 16));
-            panel.setStroke(dp(1), Color.argb(60, 255, 255, 255));
-            pages[i].setBackground(panel);
+            if (i != 0) pages[i].setBackground(new Dmc5Ui.Cut(this, getColor(R.color.dmc_panel), getColor(R.color.dmc_line), 0, false));
             pages[i].setPadding(dp(10), dp(10), dp(10), dp(10));
             pages[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+            if (i != 0) {
+                TextView head = new TextView(this);
+                head.setText(menuNames[i]);
+                head.setTextColor(getColor(R.color.dmc_bone));
+                Dmc5Ui.type(head, 18, true, 0.18f);
+                pages[i].addView(head);
+                pages[i].addView(Dmc5Ui.divider(this, getColor(i == 3 ? R.color.dmc_v : R.color.dmc_crimson)),
+                        new LinearLayout.LayoutParams(-1, dp(16)));
+            }
             col.addView(pages[i]);
         }
 
@@ -727,10 +739,6 @@ public class Launcher extends Activity {
         row.setPadding(0, dp(8), 0, 0);
         play = new Button(this);
         play.setText(R.string.btn_play);
-        play.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        play.setTypeface(Typeface.DEFAULT_BOLD);
-        play.setTextColor(Color.WHITE);
-        play.setBackgroundColor(Color.rgb(160, 24, 28));
         play.setOnClickListener(v -> startGame());
         importBtn = new Button(this);
         importBtn.setText(R.string.btn_import_folder);
@@ -742,7 +750,7 @@ public class Launcher extends Activity {
         cancelBtn.setText(R.string.btn_cancel);
         cancelBtn.setVisibility(View.GONE);
         cancelBtn.setOnClickListener(v -> { if (importer != null) importer.cancel(); });
-        row.addView(play, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f));
+        row.addView(play, new LinearLayout.LayoutParams(dp(300), dp(64)));
         row.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pages[0].addView(row);
         Button gpuBtn = new Button(this);
@@ -758,7 +766,7 @@ public class Launcher extends Activity {
             }
             catch (Throwable e) { status.setText("GPU probe failed: " + e); }
         });
-        pages[0].addView(gpuBtn);
+        pages[0].addView(gpuBtn, new LinearLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout settingsRow1 = new LinearLayout(this);
         settingsRow1.setOrientation(LinearLayout.HORIZONTAL);
@@ -1029,11 +1037,12 @@ public class Launcher extends Activity {
         pages[5].addView(toolsRow);
 
         helpView = new TextView(this);
-        helpView.setTextColor(Color.rgb(164, 156, 154));
+        helpView.setTextColor(getColor(R.color.dmc_ash));
         helpView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         helpView.setPadding(0, dp(14), 0, 0);
         pages[5].addView(helpView);
 
+        styleButtons(rail);
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         sv.setBackgroundColor(Color.TRANSPARENT);
@@ -1047,7 +1056,8 @@ public class Launcher extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View shade = new View(this);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.argb(215, 5, 5, 8), Color.argb(90, 5, 5, 8), Color.argb(150, 5, 5, 8)}));
+                new int[]{getColor(R.color.dmc_panel), Color.TRANSPARENT,
+                        (getColor(R.color.dmc_ink) & 0x00FFFFFF) | 0x80000000}));
         root.addView(shade, new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout shell = new LinearLayout(this);
@@ -1081,6 +1091,7 @@ public class Launcher extends Activity {
 
     private void showPage(int idx) {
         if (pages == null) return;
+        if (hero != null) hero.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < pages.length; i++) {
             boolean sel = i == idx;
             pages[i].setVisibility(sel ? View.VISIBLE : View.GONE);
@@ -1089,13 +1100,7 @@ public class Launcher extends Activity {
                 pages[i].setTranslationX(dp(60));
                 pages[i].animate().alpha(1f).translationX(0).setDuration(280).start();
             }
-            GradientDrawable mb = new GradientDrawable();
-            mb.setCornerRadii(new float[]{0,0,dp(8),dp(8),dp(8),dp(8),0,0});
-            mb.setColor(sel ? Color.rgb(196, 30, 42) : Color.argb(190, 20, 20, 26));
-            mb.setStroke(dp(1), sel ? Color.rgb(196, 30, 42) : Color.argb(50, 255, 255, 255));
-            menuBtns[i].setBackground(mb);
-            menuBtns[i].setTextColor(Color.WHITE);
-            menuBtns[i].setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            menuBtns[i].setSelected(sel);
         }
         if (bgView != null) bgView.animate().translationX(-dp(14) * idx).setDuration(500).start();
     }
@@ -1104,17 +1109,16 @@ public class Launcher extends Activity {
         if (v instanceof Button) {
             Button b = (Button) v;
             boolean isPlay = (b == play);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(6));
-            bg.setColor(isPlay ? Color.rgb(196, 30, 42) : Color.argb(215, 22, 22, 28));
-            bg.setStroke(dp(1), isPlay ? Color.rgb(230, 70, 80) : Color.argb(45, 255, 255, 255));
-            b.setBackground(bg);
-            b.setTextColor(Color.rgb(237, 237, 242));
-            b.setAllCaps(false);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, isPlay ? 17 : 14);
-            b.setGravity(android.view.Gravity.CENTER_VERTICAL | (isPlay ? android.view.Gravity.CENTER : android.view.Gravity.START));
-            if (isPlay) b.setTypeface(Typeface.DEFAULT_BOLD);
-            b.setPadding(dp(16), dp(13), dp(16), dp(13));
+            boolean isMenu = false;
+            for (Button m : menuBtns) if (m == b) isMenu = true;
+            b.setBackground(isPlay ? Dmc5Ui.primary(this) : Dmc5Ui.control(this));
+            b.setStateListAnimator(null);
+            b.setTextColor(Dmc5Ui.text(this));
+            Dmc5Ui.type(b, isPlay ? 24 : isMenu ? 15 : 13, isPlay || isMenu, isPlay ? 0.35f : isMenu ? 0.16f : 0.05f);
+            b.setGravity(isPlay ? android.view.Gravity.CENTER
+                    : android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            b.setMinHeight(dp(48));
+            b.setPadding(dp(14), dp(8), dp(12), dp(8));
             ViewGroup.LayoutParams lp = b.getLayoutParams();
             if (lp instanceof LinearLayout.LayoutParams) {
                 LinearLayout.LayoutParams ll = (LinearLayout.LayoutParams) lp;
@@ -1261,25 +1265,27 @@ public class Launcher extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(16), dp(20), dp(8));
-        box.setBackgroundColor(Color.rgb(24, 10, 12));
+        box.setBackgroundColor(getColor(R.color.dmc_charcoal));
         TextView title = new TextView(this);
         title.setText("Choose Game Folder");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(getColor(R.color.dmc_bone));
+        Dmc5Ui.type(title, 20, true, 0.14f);
         box.addView(title);
+        box.addView(Dmc5Ui.divider(this, getColor(R.color.dmc_crimson)), new LinearLayout.LayoutParams(-1, dp(14)));
         TextView path = new TextView(this);
         path.setText(dir.getAbsolutePath());
-        path.setTextColor(Color.rgb(236, 132, 134));
+        path.setTextColor(getColor(R.color.dmc_ash));
         path.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         path.setPadding(0, dp(4), 0, dp(12));
         box.addView(path);
         android.widget.ListView list = new android.widget.ListView(this);
-        list.setDividerHeight(0);
+        list.setDivider(new android.graphics.drawable.ColorDrawable(getColor(R.color.dmc_line)));
+        list.setDividerHeight(1);
+        list.setSelector(new android.graphics.drawable.ColorDrawable(getColor(R.color.dmc_glow)));
         list.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
             @Override public android.view.View getView(int pos, android.view.View v, android.view.ViewGroup p) {
                 TextView t = (TextView) super.getView(pos, v, p);
-                t.setTextColor(Color.WHITE);
+                t.setTextColor(getColor(R.color.dmc_bone));
                 t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
                 t.setPadding(dp(12), dp(14), dp(12), dp(14));
                 return t;
@@ -1305,8 +1311,8 @@ public class Launcher extends Activity {
             else browseFolder(dirs.get(pos - (hasParent ? 1 : 0)));
         });
         dlg.show();
-        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextColor(Color.rgb(236, 132, 134));
-        dlg.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.GRAY);
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextColor(getColor(R.color.dmc_crimson));
+        dlg.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(getColor(R.color.dmc_ash));
     }
 
     private void pickPack() {

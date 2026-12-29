@@ -15,7 +15,7 @@
         android:largeHeap="true"
         android:allowNativeHeapPointerTagging="false"
         android:hardwareAccelerated="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@style/Theme.Dmc5">
         <profileable android:shell="true" />
         <activity
             android:name=".Launcher"

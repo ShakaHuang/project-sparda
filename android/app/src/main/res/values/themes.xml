@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fixed dark palette: no Material You / dynamic colour. -->
+    <style name="Theme.Dmc5" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:colorPrimary">@color/dmc_charcoal</item>
+        <item name="android:colorPrimaryDark">@color/dmc_ink</item>
+        <item name="android:colorAccent">@color/dmc_crimson</item>
+        <item name="android:colorControlActivated">@color/dmc_crimson</item>
+        <item name="android:colorControlHighlight">@color/dmc_glow</item>
+        <item name="android:windowBackground">@color/dmc_ink</item>
+        <item name="android:statusBarColor">@color/dmc_ink</item>
+        <item name="android:navigationBarColor">@color/dmc_ink</item>
+        <item name="android:alertDialogTheme">@style/Theme.Dmc5.Dialog</item>
+    </style>
+
+    <style name="Theme.Dmc5.Dialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:colorAccent">@color/dmc_crimson</item>
+        <item name="android:colorBackground">@color/dmc_charcoal</item>
+        <item name="android:windowBackground">@color/dmc_charcoal</item>
+        <item name="android:textColorPrimary">@color/dmc_bone</item>
+        <item name="android:textColorSecondary">@color/dmc_ash</item>
+    </style>
+</resources>

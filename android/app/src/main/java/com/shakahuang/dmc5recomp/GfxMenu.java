@@ -2,9 +2,6 @@ package com.shakahuang.dmc5recomp;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -71,11 +68,8 @@ final class GfxMenu {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(16), dp(11), dp(16), dp(11));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(6));
-        bg.setColor(Color.argb(200, 22, 22, 28));
-        bg.setStroke(dp(1), Color.argb(40, 255, 255, 255));
-        r.setBackground(bg);
+        r.setBackground(Dmc5Ui.control(a));
+        r.setMinimumHeight(dp(48));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(dp(2), dp(2), dp(2), dp(2));
@@ -83,14 +77,13 @@ final class GfxMenu {
 
         TextView label = new TextView(a);
         label.setText((String) OPTS[i][1]);
-        label.setTextColor(Color.rgb(237, 237, 242));
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        label.setTextColor(a.getColor(R.color.dmc_bone));
+        Dmc5Ui.type(label, 13, false, 0.08f);
         r.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView val = new TextView(a);
-        val.setTextColor(Color.rgb(236, 132, 134));
-        val.setTypeface(Typeface.DEFAULT_BOLD);
-        val.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        val.setTextColor(a.getColor(R.color.dmc_bone));
+        Dmc5Ui.type(val, 13, true, 0.08f);
         val.setGravity(Gravity.END);
         r.addView(val);
         valueViews[i] = val;
@@ -140,6 +133,8 @@ final class GfxMenu {
             String text = "Preset";
             for (int j = 0; j < vals.length; j++) if (vals[j] == cur) text = names[j];
             valueViews[i].setText(text + "  \u203A");
+            rows[i].setActivated(!"Preset".equals(text));
+            valueViews[i].setTextColor(a.getColor("Preset".equals(text) ? R.color.dmc_ash : R.color.dmc_bone));
         }
     }
 }

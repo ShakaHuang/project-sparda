@@ -386,7 +386,7 @@ public class Dmc5Activity extends SDLActivity {
     private void showLoading() {
         if (mLayout == null) return;
         RelativeLayout ov = new RelativeLayout(this);
-        ov.setBackgroundColor(Color.BLACK);
+        ov.setBackgroundColor(getColor(R.color.dmc_ink));
         android.widget.ImageView bg = new android.widget.ImageView(this);
         bg.setImageResource(R.drawable.loading_bg);
         bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
@@ -394,16 +394,17 @@ public class Dmc5Activity extends SDLActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         android.widget.TextView tv = new android.widget.TextView(this);
         tv.setId(android.view.View.generateViewId());
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(16f);
+        tv.setTextColor(getColor(R.color.dmc_bone));
+        Dmc5Ui.type(tv, 15, true, 0.2f);
         tv.setGravity(android.view.Gravity.CENTER);
-        tv.setShadowLayer(6f, 0f, 2f, Color.BLACK);
+        tv.setShadowLayer(6f, 0f, 2f, getColor(R.color.dmc_ink));
         RelativeLayout.LayoutParams tlp = new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         tlp.bottomMargin = 48;
         ov.addView(tv, tlp);
         android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+        Dmc5Ui.tint(pb);
         RelativeLayout.LayoutParams plp = new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.addRule(RelativeLayout.CENTER_HORIZONTAL);
