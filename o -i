@@ -1,0 +1,20 @@
+[33me7525fc[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m config: reseed ini every launch so launcher wins, force VSync off
+[33m0fa2c47[m launcher: drop VSync row, DXVK 2.6.9 default, clean labels
+[33mc8dcd6b[m Jackpot: swapchain locked, launcher drives internal render scale
+[33me63c10c[m DMC5: seed PC keys only, drop legacy config keys
+[33mbddae75[m DMC5: Borderless window mode so swapchain follows launcher resolution
+[33mc61d030[m DMC5: balikin daftar mode, log stack penentu 1920
+[33mbd55c60[m DMC5: satu mode display sesuai launcher, berhenti ubah WindowMode
+[33m5b3fbed[m Fix legacy enum tables, seed missing RenderConfig keys
+[33md606b20[m Bump cfg marker to v11, fix RenderingMethod spelling
+[33mda3c641[m Seed legacy RenderConfig keys the game actually reads
+[33mb1a3d18[m android: W64_PCRES override to probe DMC5 PCResolution index mapping
+[33mb9331f8[m bcn: test RGBA decode path instead of ASTC transcode
+[33mc4845ab[m bcn: query vkGetDeviceProcAddr with instance, not NULL
+[33m8b36549[m bcn: capture instance in next vkCreateInstance, log next vkCreateDevice
+[33md18e5ac[m bcn: fill instance in next-GIPA chain for vkCreateDevice
+[33m0800c0d[m fix(vk): pass VkLayerDeviceCreateInfo chain to bcn_layer, default driver to system
+[33m7df0734[m test: disable ADPF, expand DXVK HUD
+[33m093e2ec[m Scale RE Engine render via ImageQualityRate from launcher width
+[33me4d8d71[m Remove swapchain clamp, default present upscale, log config.ini path
+[33m0013d6f[m Force DMC5 config resolution and clamp swapchain to render size

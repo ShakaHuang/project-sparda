@@ -255,7 +255,9 @@ public class Launcher extends Activity {
 
         String res = p.getString(PREF_RES, defaultRes());
         int resStr = R.string.res_720p;
-        if ("540".equals(res)) resStr = R.string.res_540p;
+        if ("360".equals(res)) resStr = R.string.res_360p;
+        else if ("450".equals(res)) resStr = R.string.res_450p;
+        else if ("540".equals(res)) resStr = R.string.res_540p;
         else if ("900".equals(res)) resStr = R.string.res_900p;
         else if ("1080".equals(res)) resStr = R.string.res_1080p;
         else if ("native".equals(res)) resStr = R.string.res_native;
@@ -773,7 +775,7 @@ public class Launcher extends Activity {
         resBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_RES, defaultRes());
-            String next = "720".equals(cur) ? "900" : "900".equals(cur) ? "1080" : "1080".equals(cur) ? "native" : "native".equals(cur) ? "540" : "720";
+            String next = "720".equals(cur) ? "900" : "900".equals(cur) ? "1080" : "1080".equals(cur) ? "native" : "native".equals(cur) ? "360" : "360".equals(cur) ? "450" : "450".equals(cur) ? "540" : "720";
             p.edit().putString(PREF_RES, next).apply();
             updateSettingButtons();
         });

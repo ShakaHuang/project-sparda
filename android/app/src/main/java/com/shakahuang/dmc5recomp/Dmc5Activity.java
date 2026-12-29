@@ -144,19 +144,19 @@ public class Dmc5Activity extends SDLActivity {
                 else if (dispW * aspDen < dispH * aspNum) { viewW = dispW; viewH = Math.round((float) dispW * aspDen / (float) aspNum); }
             }
             if (!"native".equals(resMode) || forceAspect) {
-                int maxW = "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
+                int maxW = "360".equals(resMode) ? 640 : "450".equals(resMode) ? 800 : "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
                 if ("4_3".equals(aspectMode) && !"native".equals(resMode)) {
-                    maxW = "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
+                    maxW = "360".equals(resMode) ? 480 : "450".equals(resMode) ? 600 : "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
                 }
                 int sw = Math.min(viewW, maxW);
-                sw = Math.max(640, (sw / 4) * 4);
+                sw = Math.max(480, (sw / 4) * 4);
                 int sh = Math.max(360, Math.round((float) sw * viewH / viewW / 4f) * 4);
                 if ("16_9".equals(aspectMode)) {
-                    if (sw == 1920) sh = 1080; else if (sw == 1600) sh = 900; else if (sw == 1280) sh = 720; else if (sw == 960) sh = 540;
+                    if (sw == 1920) sh = 1080; else if (sw == 1600) sh = 900; else if (sw == 1280) sh = 720; else if (sw == 960) sh = 540; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360;
                 } else if ("16_10".equals(aspectMode)) {
-                    if (sw == 1920) sh = 1200; else if (sw == 1600) sh = 1000; else if (sw == 1280) sh = 800; else if (sw == 960) sh = 600;
+                    if (sw == 1920) sh = 1200; else if (sw == 1600) sh = 1000; else if (sw == 1280) sh = 800; else if (sw == 960) sh = 600; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400;
                 } else if ("4_3".equals(aspectMode)) {
-                    if (sw == 1440) sh = 1080; else if (sw == 1200) sh = 900; else if (sw == 960) sh = 720; else if (sw == 800) sh = 600;
+                    if (sw == 1440) sh = 1080; else if (sw == 1200) sh = 900; else if (sw == 960) sh = 720; else if (sw == 800) sh = 600; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360;
                 }
                 boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
                 nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
@@ -348,28 +348,28 @@ public class Dmc5Activity extends SDLActivity {
         }
 
         if (!"native".equals(resMode) || forceAspect) {
-            int maxW = "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
+            int maxW = "360".equals(resMode) ? 640 : "450".equals(resMode) ? 800 : "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
             if ("4_3".equals(aspectMode) && !"native".equals(resMode)) {
-                maxW = "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
+                maxW = "360".equals(resMode) ? 480 : "450".equals(resMode) ? 600 : "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
             }
             int sw = Math.min(viewW, maxW);
-            sw = Math.max(640, (sw / 4) * 4);
+            sw = Math.max(480, (sw / 4) * 4);
             int sh = Math.max(360, Math.round((float) sw * viewH / viewW / 4f) * 4);
             if ("16_9".equals(aspectMode)) {
                 if (sw == 1920) sh = 1080;
                 else if (sw == 1600) sh = 900;
                 else if (sw == 1280) sh = 720;
-                else if (sw == 960) sh = 540;
+                else if (sw == 960) sh = 540; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360;
             } else if ("16_10".equals(aspectMode)) {
                 if (sw == 1920) sh = 1200;
                 else if (sw == 1600) sh = 1000;
                 else if (sw == 1280) sh = 800;
-                else if (sw == 960) sh = 600;
+                else if (sw == 960) sh = 600; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400;
             } else if ("4_3".equals(aspectMode)) {
                 if (sw == 1440) sh = 1080;
                 else if (sw == 1200) sh = 900;
                 else if (sw == 960) sh = 720;
-                else if (sw == 800) sh = 600;
+                else if (sw == 800) sh = 600; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360;
             }
             boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
             Log.i("DMC5Recomp", "render surface " + sw + "x" + sh + " aspect=" + aspectMode + " view=" + viewW + "x" + viewH + " (display " + dispW + "x" + dispH + ") presentFsr=" + presentFsr);

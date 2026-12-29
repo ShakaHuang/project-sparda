@@ -1,0 +1,18 @@
+[33mcommit c8dcd6bcbb86e46f4a8cfe7d58a8f2e45626541d[m
+Author: Shaka Huang <shakashihuang@gmail.com>
+Date:   Tue Dec 29 16:44:44 2026 +0700
+
+    Jackpot: swapchain locked, launcher drives internal render scale
+    
+    - Swapchain fixed at 1564x720; launcher resolution now sets the
+      internal render height instead of the output size
+    - ImageQualityRate = internal height / 720, enforced every launch
+    - Write the legacy RenderConfig keys the engine actually reads;
+      PC* keys were ignored, so launcher graphics options never reached
+      the in-game options menu
+    - Re-enable display key enforcement, config marker v14
+    - Version 0.4.0
+
+ android/app/build.gradle.kts  |  2 [32m+[m[31m-[m
+ android/native/android_main.c | 42 [32m++++++[m[31m-----[m
+ 2 files changed, 25 insertions(+), 19 deletions(-)
