@@ -625,8 +625,8 @@ static void enforce_dmc5_display(const char *path, int res_idx, const char *gfx_
     const char *q = gfx_env ? strstr(gfx_env, "winmode=") : NULL;
     int window = q && atoi(q + 8) == 0;
     /* Android has one surface, so Fullscreen and Borderless both map to "FullScreen". */
-    set_dmc5_key(path, "WindowMode", window ? "Normal" : "FullScreen");
-    set_dmc5_key(path, "FullScreenMode", window ? "false" : "true");
+    set_dmc5_key(path, "WindowMode", window ? "Normal" : "Borderless");
+    set_dmc5_key(path, "FullScreenMode", window ? "false" : "False");
     if (res_idx >= 0) {
         char v[16];
         snprintf(v, sizeof v, "%d", res_idx);
