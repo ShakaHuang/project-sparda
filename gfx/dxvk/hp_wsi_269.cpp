@@ -18,6 +18,7 @@
 #include "src/wsi/wsi_monitor.h"
 
 extern "C" int w64_user32_mode(int i, int* w, int* h);
+extern "C" void w64_log(const char* fmt, ...);
 
 namespace {
 std::mutex g_mu;
@@ -149,6 +150,8 @@ public:
         if (!w64_user32_mode((int)i, &w, &hh)) return false;
         std::lock_guard<std::mutex> l(g_mu);
         *m = { (uint32_t)w, (uint32_t)hh, { g_screen_hz, 1 }, 32, false };
+        static uint32_t logged = 0;   // once per index: which mode each DXGI index stands for
+        if (i < 32 && !(logged & (1u << i))) { logged |= 1u << i; w64_log("[hp_wsi] mode %u = %dx%d", i, w, hh); }
         return true;
     }
 
