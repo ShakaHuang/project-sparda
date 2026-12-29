@@ -676,12 +676,6 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int ow, int oh
     if (res_idx < 0)
         w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", ow, oh);
     { const char *e = getenv("W64_PCRES"); if (e && *e) res_idx = atoi(e); }
-    if (access(p, F_OK) == 0 && strcmp(have_sig, want_sig) == 0) {
-        enforce_dmc5_resolution(p, ow, oh, res_idx);
-        set_dmc5_image_rate(p, sh, gfx_env);
-        enforce_dmc5_display(p, res_idx, gfx_env);
-        return;
-    }
 
     /* Default: Balanced.
      * - >=12 GB flagships (e.g. Odin 3 / Adreno 830): full Progressive, 3 GB tex, 8x AF, High mesh/shadows,
@@ -723,7 +717,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int ow, int oh
             {"flare",&flare},{"vol",&vol},{"refl",&refl},{"ssss",&ssss},{"dof",&dof},{"lens",&lens},
             {"cshd",&cshd},{"part",&part},{"fsr",&fsr},{"rmethod",&rmethod},{"imgq",&imgq},
             {"mblur",&mblur},{"bloom",&bloom},{"shdcache",&shdcache},{"grain",&grain},
-            {"vsync",&vsync},{"winmode",&winmode},{0,0}};
+            {"winmode",&winmode},{0,0}};
         for (char *tok = strtok(buf, ","); tok; tok = strtok(0, ",")) {
             char *eq = strchr(tok, '='); if (!eq) continue; *eq = 0;
             for (int i = 0; ov[i].k; i++) if (!strcmp(tok, ov[i].k)) *ov[i].v = atoi(eq + 1);
