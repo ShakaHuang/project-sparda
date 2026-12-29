@@ -79,31 +79,116 @@ final class Dmc5Ui {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** Button / row background for every state. Focus (gamepad, keyboard) is outlined in blue. */
+    /** Flat list row: hairline below; pressed/selected adds a red bar and a fading red wash. */
+    static final class Flat extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int fill, glow, bar, line;
+        private final float one;
+
+        Flat(Context c, int fill, int glow, int bar) {
+            this.fill = fill; this.glow = glow; this.bar = bar;
+            line = color(c, R.color.dmc_line); one = px(c, 1);
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            paint.setShader(null);
+            paint.setColor(fill);
+            canvas.drawRect(b, paint);
+            if (glow != 0) {
+                paint.setColor(0xFFFFFFFF);
+                paint.setShader(new LinearGradient(b.left, 0, b.right, 0, glow, glow & 0x22FFFFFF, Shader.TileMode.CLAMP));
+                canvas.drawRect(b, paint);
+                paint.setShader(null);
+            }
+            paint.setColor(line);
+            canvas.drawRect(b.left, b.bottom - one, b.right, b.bottom, paint);
+            if (bar != 0) {
+                paint.setColor(bar);
+                canvas.drawRect(b.left, b.top, b.left + 4 * one, b.bottom, paint);
+            }
+        }
+
+        @Override public void setAlpha(int a) { paint.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter f) { paint.setColorFilter(f); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     static Drawable control(Context c) {
-        int fill = color(c, R.color.dmc_control), crimson = color(c, R.color.dmc_crimson);
-        int glow = color(c, R.color.dmc_glow), line = color(c, R.color.dmc_line);
+        int crimson = color(c, R.color.dmc_crimson), glow = color(c, R.color.dmc_glow);
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{-android.R.attr.state_enabled}, new Cut(c, color(c, R.color.dmc_panel), line, 0, false));
-        s.addState(new int[]{android.R.attr.state_pressed},
-                new Cut(c, color(c, R.color.dmc_control_pressed), crimson, glow, true));
-        s.addState(new int[]{android.R.attr.state_focused}, new Cut(c, fill, color(c, R.color.dmc_nero), glow, true));
-        s.addState(new int[]{android.R.attr.state_selected}, new Cut(c, fill, crimson, glow, true));
-        s.addState(new int[]{android.R.attr.state_activated}, new Cut(c, fill, crimson, 0, true));
-        s.addState(new int[]{}, new Cut(c, fill, line, 0, false));
+        s.addState(new int[]{android.R.attr.state_pressed}, new Flat(c, 0, glow, crimson));
+        s.addState(new int[]{android.R.attr.state_focused}, new Flat(c, 0, glow, color(c, R.color.dmc_nero)));
+        s.addState(new int[]{android.R.attr.state_activated}, new Flat(c, 0, 0, crimson));
+        s.addState(new int[]{}, new Flat(c, 0, 0, 0));
         return s;
     }
 
-    /** The one dominant control: blood-red glow and a crimson outline. */
+    /** Category tab: a short segment under the label, red for the current page. */
+    static Drawable tab(Context c) {
+        StateListDrawable s = new StateListDrawable();
+        int[][] states = {{android.R.attr.state_selected}, {android.R.attr.state_focused}, {}};
+        int[] colors = {color(c, R.color.dmc_crimson), color(c, R.color.dmc_nero), color(c, R.color.dmc_line)};
+        for (int i = 0; i < states.length; i++) {
+            final int col = colors[i];
+            final float h = px(c, 3), gap = px(c, 3);
+            s.addState(states[i], new Drawable() {
+                private final Paint p = new Paint();
+                @Override public void draw(Canvas canvas) {
+                    Rect b = getBounds();
+                    p.setColor(col);
+                    canvas.drawRect(b.left + gap, b.bottom - h, b.right - gap, b.bottom, p);
+                }
+                @Override public void setAlpha(int a) { p.setAlpha(a); }
+                @Override public void setColorFilter(ColorFilter f) { p.setColorFilter(f); }
+                @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+            });
+        }
+        return s;
+    }
+
+    /** A settings row: "Label: value" drawn as label on the left, value on the right. */
+    static final class Row extends android.widget.Button {
+        private final android.text.TextPaint p = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+        Row(Context c) {
+            super(c);
+            setBackground(control(c));
+            setStateListAnimator(null);
+            setMinHeight((int) px(c, 52));
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            Context c = getContext();
+            String s = getText().toString();
+            int cut = s.indexOf(": ");
+            String label = (cut < 0 ? s : s.substring(0, cut)).toUpperCase(java.util.Locale.ROOT);
+            String value = cut < 0 ? "\u203A" : s.substring(cut + 2) + "  \u203A";
+            float pad = px(c, 20), w = getWidth();
+            p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+            p.setTextSize(px(c, 15) * c.getResources().getConfiguration().fontScale);
+            p.setLetterSpacing(0.08f);
+            p.setColor(color(c, isEnabled() ? R.color.dmc_bone : R.color.dmc_ash));
+            float base = getHeight() / 2f - (p.ascent() + p.descent()) / 2f;
+            CharSequence l = android.text.TextUtils.ellipsize(label, p, w * 0.6f - pad, android.text.TextUtils.TruncateAt.END);
+            canvas.drawText(l, 0, l.length(), pad, base, p);
+            p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.NORMAL));
+            p.setLetterSpacing(0f);
+            p.setColor(color(c, R.color.dmc_ash));
+            CharSequence v = android.text.TextUtils.ellipsize(value, p, w * 0.4f - pad, android.text.TextUtils.TruncateAt.MIDDLE);
+            canvas.drawText(v, 0, v.length(), w - pad - p.measureText(v, 0, v.length()), base, p);
+        }
+    }
+
+    /** The one dominant control: solid crimson with clipped corners. */
     static Drawable primary(Context c) {
         int crimson = color(c, R.color.dmc_crimson), blood = color(c, R.color.dmc_blood);
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{-android.R.attr.state_enabled},
                 new Cut(c, color(c, R.color.dmc_control), color(c, R.color.dmc_line), 0, false));
-        s.addState(new int[]{android.R.attr.state_pressed}, new Cut(c, blood, crimson, color(c, R.color.dmc_glow), true));
-        s.addState(new int[]{android.R.attr.state_focused},
-                new Cut(c, color(c, R.color.dmc_control), color(c, R.color.dmc_nero), blood, true));
-        s.addState(new int[]{}, new Cut(c, color(c, R.color.dmc_control), crimson, blood, true));
+        s.addState(new int[]{android.R.attr.state_pressed}, new Cut(c, blood, crimson, 0, false));
+        s.addState(new int[]{android.R.attr.state_focused}, new Cut(c, crimson, color(c, R.color.dmc_nero), 0, false));
+        s.addState(new int[]{}, new Cut(c, crimson, crimson, 0, false));
         return s;
     }
 

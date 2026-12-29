@@ -70,7 +70,191 @@ public class Launcher extends Activity {
     private Button play, importBtn, packBtn, cancelBtn, permBtn, chooseBtn;
     private android.widget.ImageView bgView;
     private LinearLayout[] pages;
-    private View hero;
+    private TextView crumb, heading, blurb;
+    private LinearLayout info;
+
+    private static final String[] PAGE_TITLES = {"Play", "Display", "Graphics Driver", "Frame Generation", "Settings", "Session Log"};
+    private static final String[] PAGE_BLURBS = {
+            "Use your own copy of the game. Pick its folder, then press Play.",
+            "Resolution, frame rate and graphics options.",
+            "Vulkan driver and DXVK. Run the GPU test after changing them.",
+            "Lossless.dll and frame generation options.",
+            "Overlay, processor and logging options.",
+            "Copy or export the log after a session."};
+
+    private static void detach(View v) {
+        if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+    }
+
+    private TextView text(float sp, boolean bold, float spacing, int color) {
+        TextView t = new TextView(this);
+        Dmc5Ui.type(t, sp, bold, spacing);
+        t.setTextColor(getColor(color));
+        return t;
+    }
+
+    private View hairline() {
+        View v = new View(this);
+        v.setBackgroundColor(getColor(R.color.dmc_line));
+        return v;
+    }
+
+    /** Header with tabs, a two-column body and a footer with the status line and Play. */
+    private void assemble(String[] menuNames, LinearLayout playRow, View[] credits) {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(android.view.Gravity.BOTTOM);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        crumb = text(12, true, 0.12f, R.color.dmc_crimson);
+        heading = text(26, true, 0.06f, R.color.dmc_bone);
+        heading.setSingleLine(true);
+        titles.addView(crumb);
+        titles.addView(heading);
+        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
+        for (Button m : menuBtns) {
+            detach(m);
+            m.setBackground(Dmc5Ui.tab(this));
+            m.setStateListAnimator(null);
+            m.setTextColor(new android.content.res.ColorStateList(
+                    new int[][]{{android.R.attr.state_selected}, {}},
+                    new int[]{getColor(R.color.dmc_bone), getColor(R.color.dmc_ash)}));
+            Dmc5Ui.type(m, 12, true, 0.04f);
+            m.setGravity(android.view.Gravity.CENTER);
+            m.setPadding(0, 0, 0, 0);
+            m.setSingleLine(true);
+            header.addView(m, new LinearLayout.LayoutParams(dp(82), dp(48)));
+        }
+
+        info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(0, dp(8), dp(24), 0);
+        blurb = new TextView(this);
+        blurb.setTextColor(getColor(R.color.dmc_bone));
+        blurb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        blurb.setPadding(0, 0, 0, dp(16));
+        info.addView(blurb);
+        for (View v : credits) {
+            detach(v);
+            v.setPadding(0, dp(4), 0, dp(4));
+            info.addView(v);
+        }
+        ((TextView) credits[0]).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(getColor(R.color.dmc_panel));
+        box.setStroke(dp(1), getColor(R.color.dmc_line));
+        list.setBackground(box);
+        list.setPadding(dp(1), dp(1), dp(1), dp(1));
+        detach(permBtn);
+        detach(chooseBtn);
+        pages[0].addView(permBtn, 0, new LinearLayout.LayoutParams(-1, dp(52)));
+        pages[0].addView(chooseBtn, 1, new LinearLayout.LayoutParams(-1, dp(52)));
+        detach(play);
+        detach(cancelBtn);
+        detach(playRow);
+        for (LinearLayout page : pages) {
+            detach(page);
+            page.setBackground(null);
+            page.setPadding(0, 0, 0, 0);
+            stackRows(page);
+            list.addView(page, new LinearLayout.LayoutParams(-1, -2));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+
+        LinearLayout body = new LinearLayout(this);
+        ScrollView infoSv = new ScrollView(this);
+        infoSv.addView(info);
+        body.addView(infoSv, new LinearLayout.LayoutParams(0, -1, 0.34f));
+        body.addView(sv, new LinearLayout.LayoutParams(0, -1, 0.66f));
+
+        detach(status);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        status.setPadding(0, 0, dp(16), 0);
+        status.setMaxLines(3);
+        status.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
+        cancelBtn.setBackground(Dmc5Ui.control(this));
+        cancelBtn.setTextColor(getColor(R.color.dmc_bone));
+        footer.addView(cancelBtn, new LinearLayout.LayoutParams(-2, dp(52)));
+        play.setBackground(Dmc5Ui.primary(this));
+        play.setStateListAnimator(null);
+        play.setTextColor(Dmc5Ui.text(this));
+        Dmc5Ui.type(play, 20, true, 0.24f);
+        footer.addView(play, new LinearLayout.LayoutParams(dp(220), dp(52)));
+
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setPadding(dp(28), dp(14), dp(28), dp(10));
+        shell.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        bodyLp.setMargins(0, dp(12), 0, dp(8));
+        shell.addView(body, bodyLp);
+        detach(bar);
+        shell.addView(bar, new LinearLayout.LayoutParams(-1, dp(6)));
+        shell.addView(hairline(), new LinearLayout.LayoutParams(-1, dp(1)));
+        LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
+        footLp.topMargin = dp(8);
+        shell.addView(footer, footLp);
+
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        bgView = new android.widget.ImageView(this);
+        bgView.setImageResource(R.drawable.bg_play);
+        bgView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        root.addView(bgView, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        View shade = new View(this);
+        shade.setBackgroundColor((getColor(R.color.dmc_ink) & 0x00FFFFFF) | 0xC8000000);
+        root.addView(shade, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.addView(shell, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+    }
+
+    /** Side-by-side button rows become one full-width list; the views and listeners stay. */
+    private void stackRows(LinearLayout page) {
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View child = page.getChildAt(i);
+            if (!(child instanceof LinearLayout)) continue;
+            LinearLayout row = (LinearLayout) child;
+            if (row.getOrientation() != LinearLayout.HORIZONTAL) continue;
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, 0, 0, 0);
+            for (int j = 0; j < row.getChildCount(); j++)
+                row.getChildAt(j).setLayoutParams(new LinearLayout.LayoutParams(-1, dp(52)));
+        }
+    }
+
+    private void showTitleScreen() {
+        android.widget.FrameLayout content = findViewById(android.R.id.content);
+        final LinearLayout cover = new LinearLayout(this);
+        cover.setOrientation(LinearLayout.VERTICAL);
+        cover.setGravity(android.view.Gravity.CENTER);
+        cover.setClickable(true);
+        cover.setFocusable(true);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        android.widget.ImageView art = new android.widget.ImageView(this);
+        art.setImageResource(R.drawable.bg_play);
+        art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        frame.addView(art, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        cover.setBackgroundColor((getColor(R.color.dmc_ink) & 0x00FFFFFF) | 0x80000000);
+        TextView name = text(48, true, 0.1f, R.color.dmc_bone);
+        name.setText(R.string.app_name);
+        name.setGravity(android.view.Gravity.CENTER);
+        cover.addView(name);
+        cover.addView(Dmc5Ui.divider(this, getColor(R.color.dmc_crimson)), new LinearLayout.LayoutParams(dp(320), dp(24)));
+        TextView tap = text(15, true, 0.4f, R.color.dmc_bone);
+        tap.setText("Tap to start");
+        tap.setGravity(android.view.Gravity.CENTER);
+        tap.setPadding(0, dp(56), 0, 0);
+        cover.addView(tap);
+        frame.addView(cover, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        cover.setOnClickListener(v -> content.removeView(frame));
+        content.addView(frame, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        cover.requestFocus();
+    }
     private Button[] menuBtns;
     private GfxMenu gfxMenu;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
@@ -660,12 +844,9 @@ public class Launcher extends Activity {
         status.setShadowLayer(8f, 0f, 2f, getColor(R.color.dmc_ink));
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         status.setPadding(0, 0, 0, dp(8));
-        /* Home leaves the artwork open above the actions. */
-        hero = new View(this);
-        col.addView(hero, new LinearLayout.LayoutParams(-1, 0, 1f));
         col.addView(status);
 
-        permBtn = new Button(this);
+        permBtn = new Dmc5Ui.Row(this);
         permBtn.setText("Grant All Files Access (folder DMC5)");
         permBtn.setOnClickListener(v -> {
             try {
@@ -677,7 +858,7 @@ public class Launcher extends Activity {
             }
         });
         col.addView(permBtn);
-        chooseBtn = new Button(this);
+        chooseBtn = new Dmc5Ui.Row(this);
         chooseBtn.setText("Choose Game Folder");
         chooseBtn.setOnClickListener(v -> {
             if (!hasAllFiles()) { permBtn.performClick(); return; }
@@ -720,16 +901,6 @@ public class Launcher extends Activity {
             if (i != 0) pages[i].setBackground(new Dmc5Ui.Cut(this, getColor(R.color.dmc_panel), getColor(R.color.dmc_line), 0, false));
             pages[i].setPadding(dp(10), dp(10), dp(10), dp(10));
             pages[i].setVisibility(i == 0 ? View.VISIBLE : View.GONE);
-            if (i != 0) {
-                TextView head = new TextView(this);
-                head.setText(menuNames[i]);
-                head.setTextColor(getColor(R.color.dmc_bone));
-                Dmc5Ui.type(head, 18, true, 0.18f);
-                pages[i].addView(head);
-                pages[i].addView(Dmc5Ui.divider(this, getColor(i == 3 ? R.color.dmc_v : R.color.dmc_crimson)),
-                        new LinearLayout.LayoutParams(-1, dp(16)));
-            }
-            col.addView(pages[i]);
         }
 
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
@@ -740,10 +911,10 @@ public class Launcher extends Activity {
         play = new Button(this);
         play.setText(R.string.btn_play);
         play.setOnClickListener(v -> startGame());
-        importBtn = new Button(this);
+        importBtn = new Dmc5Ui.Row(this);
         importBtn.setText(R.string.btn_import_folder);
         importBtn.setOnClickListener(v -> pickFolder());
-        packBtn = new Button(this);
+        packBtn = new Dmc5Ui.Row(this);
         packBtn.setText(R.string.btn_import_pack);
         packBtn.setOnClickListener(v -> pickPack());
         cancelBtn = new Button(this);
@@ -753,7 +924,7 @@ public class Launcher extends Activity {
         row.addView(play, new LinearLayout.LayoutParams(dp(300), dp(64)));
         row.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         pages[0].addView(row);
-        Button gpuBtn = new Button(this);
+        Button gpuBtn = new Dmc5Ui.Row(this);
         gpuBtn.setText("GPU Test (selected driver)");
         gpuBtn.setOnClickListener(v -> {
             try {
@@ -771,7 +942,7 @@ public class Launcher extends Activity {
         LinearLayout settingsRow1 = new LinearLayout(this);
         settingsRow1.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow1.setPadding(0, dp(8), 0, 0);
-        presetBtn = new Button(this);
+        presetBtn = new Dmc5Ui.Row(this);
         presetBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_PRESET, defaultPreset());
@@ -779,7 +950,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_PRESET, next).apply();
             updateSettingButtons();
         });
-        resBtn = new Button(this);
+        resBtn = new Dmc5Ui.Row(this);
         resBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_RES, defaultRes());
@@ -787,7 +958,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_RES, next).apply();
             updateSettingButtons();
         });
-        fpsBtn = new Button(this);
+        fpsBtn = new Dmc5Ui.Row(this);
         fpsBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             int cur = p.getInt(PREF_FPS, defaultFps());
@@ -805,12 +976,12 @@ public class Launcher extends Activity {
         LinearLayout settingsRow2 = new LinearLayout(this);
         settingsRow2.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow2.setPadding(0, dp(6), 0, 0);
-        drvBtn = new Button(this);
+        drvBtn = new Dmc5Ui.Row(this);
         drvBtn.setOnClickListener(v -> cycleDriver());
-        importDrvBtn = new Button(this);
+        importDrvBtn = new Dmc5Ui.Row(this);
         importDrvBtn.setText(R.string.btn_import_driver);
         importDrvBtn.setOnClickListener(v -> pickDriver());
-        removeDrvBtn = new Button(this);
+        removeDrvBtn = new Dmc5Ui.Row(this);
         removeDrvBtn.setText(R.string.btn_remove_driver);
         removeDrvBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -822,7 +993,7 @@ public class Launcher extends Activity {
                 status.setText(R.string.drv_removed);
             }
         });
-        touchBtn = new Button(this);
+        touchBtn = new Dmc5Ui.Row(this);
         touchBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_TOUCH, "auto");
@@ -839,19 +1010,19 @@ public class Launcher extends Activity {
         LinearLayout settingsRow3 = new LinearLayout(this);
         settingsRow3.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow3.setPadding(0, dp(6), 0, 0);
-        hudBtn = new Button(this);
+        hudBtn = new Dmc5Ui.Row(this);
         hudBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit().putBoolean(PREF_FPS_HUD, !p.getBoolean(PREF_FPS_HUD, false)).apply();
             updateSettingButtons();
         });
-        turboBtn = new Button(this);
+        turboBtn = new Dmc5Ui.Row(this);
         turboBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit().putBoolean(PREF_ADRENO_TURBO, !p.getBoolean(PREF_ADRENO_TURBO, false)).apply();
             updateSettingButtons();
         });
-        perfLogBtn = new Button(this);
+        perfLogBtn = new Dmc5Ui.Row(this);
         perfLogBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit().putBoolean(PREF_PERF_LOG, !p.getBoolean(PREF_PERF_LOG, true)).apply();
@@ -865,7 +1036,7 @@ public class Launcher extends Activity {
         LinearLayout settingsRow4 = new LinearLayout(this);
         settingsRow4.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow4.setPadding(0, dp(6), 0, 0);
-        cpuBtn = new Button(this);
+        cpuBtn = new Dmc5Ui.Row(this);
         cpuBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_CPU_CORES, "auto");
@@ -873,7 +1044,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_CPU_CORES, next).apply();
             updateSettingButtons();
         });
-        shaderBtn = new Button(this);
+        shaderBtn = new Dmc5Ui.Row(this);
         shaderBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_SHADER_THREADS, "2");
@@ -881,7 +1052,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_SHADER_THREADS, next).apply();
             updateSettingButtons();
         });
-        aspectBtn = new Button(this);
+        aspectBtn = new Dmc5Ui.Row(this);
         aspectBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_ASPECT, "full");
@@ -897,7 +1068,7 @@ public class Launcher extends Activity {
         LinearLayout settingsRow5 = new LinearLayout(this);
         settingsRow5.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow5.setPadding(0, dp(6), 0, 0);
-        interlacedBtn = new Button(this);
+        interlacedBtn = new Dmc5Ui.Row(this);
         interlacedBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_INTERLACED, "auto");
@@ -905,7 +1076,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_INTERLACED, next).apply();
             updateSettingButtons();
         });
-        gpuProfBtn = new Button(this);
+        gpuProfBtn = new Dmc5Ui.Row(this);
         gpuProfBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit().putBoolean(PREF_GPU_PROF, !p.getBoolean(PREF_GPU_PROF, false)).apply();
@@ -918,7 +1089,7 @@ public class Launcher extends Activity {
         LinearLayout settingsRow6 = new LinearLayout(this);
         settingsRow6.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow6.setPadding(0, dp(6), 0, 0);
-        frameQueueBtn = new Button(this);
+        frameQueueBtn = new Dmc5Ui.Row(this);
         frameQueueBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             int cur = p.getInt(PREF_FRAME_QUEUE, 1);
@@ -926,13 +1097,13 @@ public class Launcher extends Activity {
             p.edit().putInt(PREF_FRAME_QUEUE, next).apply();
             updateSettingButtons();
         });
-        tbdrSafeBtn = new Button(this);
+        tbdrSafeBtn = new Dmc5Ui.Row(this);
         tbdrSafeBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit().putBoolean(PREF_TBDR_SAFE, !p.getBoolean(PREF_TBDR_SAFE, false)).apply();
             updateSettingButtons();
         });
-        maliSafeBtn = new Button(this);
+        maliSafeBtn = new Dmc5Ui.Row(this);
         maliSafeBtn.setText("Mali Safe");
         maliSafeBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -956,7 +1127,7 @@ public class Launcher extends Activity {
         LinearLayout settingsRow7 = new LinearLayout(this);
         settingsRow7.setOrientation(LinearLayout.HORIZONTAL);
         settingsRow7.setPadding(0, dp(6), 0, 0);
-        dxvkBtn = new Button(this);
+        dxvkBtn = new Dmc5Ui.Row(this);
         dxvkBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_DXVK_VER, "2.6.9");
@@ -964,7 +1135,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_DXVK_VER, next).apply();
             updateSettingButtons();
         });
-        asyncBtn = new Button(this);
+        asyncBtn = new Dmc5Ui.Row(this);
         asyncBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_DXVK_ASYNC, "gpl_async");
@@ -972,7 +1143,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_DXVK_ASYNC, next).apply();
             updateSettingButtons();
         });
-        vramBtn = new Button(this);
+        vramBtn = new Dmc5Ui.Row(this);
         vramBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_VRAM_MB, "auto");
@@ -981,7 +1152,7 @@ public class Launcher extends Activity {
             p.edit().putString(PREF_VRAM_MB, next).apply();
             updateSettingButtons();
         });
-        rumbleBtn = new Button(this);
+        rumbleBtn = new Dmc5Ui.Row(this);
         rumbleBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             int cur = p.getInt(PREF_RUMBLE, 3);
@@ -1010,7 +1181,7 @@ public class Launcher extends Activity {
         toolsRow.setOrientation(LinearLayout.HORIZONTAL);
         toolsRow.setPadding(0, dp(6), 0, 0);
         if (BuildConfig.LAZY_JIT) {
-            clearJitBtn = new Button(this);
+            clearJitBtn = new Dmc5Ui.Row(this);
             clearJitBtn.setOnClickListener(v -> {
                 File u = userDir(this);
                 deleteRecursive(jitCacheDir(this));
@@ -1026,11 +1197,11 @@ public class Launcher extends Activity {
             toolsRow.addView(clearJitBtn, wp);
             updateJitCacheButton();
         }
-        copyLogBtn = new Button(this);
+        copyLogBtn = new Dmc5Ui.Row(this);
         copyLogBtn.setText(R.string.btn_copy_log);
         copyLogBtn.setOnClickListener(v -> copyRuntimeLog());
         toolsRow.addView(copyLogBtn, wp);
-        exportLogBtn = new Button(this);
+        exportLogBtn = new Dmc5Ui.Row(this);
         exportLogBtn.setText(R.string.btn_export_log);
         exportLogBtn.setOnClickListener(v -> exportRuntimeLog());
         toolsRow.addView(exportLogBtn, wp);
@@ -1039,37 +1210,10 @@ public class Launcher extends Activity {
         helpView = new TextView(this);
         helpView.setTextColor(getColor(R.color.dmc_ash));
         helpView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        helpView.setPadding(0, dp(14), 0, 0);
+        helpView.setPadding(dp(20), dp(14), dp(20), dp(14));
         pages[5].addView(helpView);
 
-        styleButtons(rail);
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.TRANSPARENT);
-        sv.addView(col);
-        styleButtons(col);
-        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        bgView = new android.widget.ImageView(this);
-        bgView.setImageResource(R.drawable.bg_play);
-        bgView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        root.addView(bgView, new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        View shade = new View(this);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{getColor(R.color.dmc_panel), Color.TRANSPARENT,
-                        (getColor(R.color.dmc_ink) & 0x00FFFFFF) | 0x80000000}));
-        root.addView(shade, new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout shell = new LinearLayout(this);
-        shell.setOrientation(LinearLayout.HORIZONTAL);
-        ScrollView railSv = new ScrollView(this);
-        railSv.setFillViewport(true);
-        railSv.setVerticalScrollBarEnabled(false);
-        railSv.addView(rail, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        shell.addView(railSv, new LinearLayout.LayoutParams(dp(176), ViewGroup.LayoutParams.MATCH_PARENT));
-        shell.addView(sv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        root.addView(shell);
-        setContentView(root);
+        assemble(menuNames, row, new View[]{title, credit, tg, sub});
         bgView.setScaleX(1.12f); bgView.setScaleY(1.12f);
         android.animation.ObjectAnimator zoom = android.animation.ObjectAnimator.ofFloat(bgView, "scaleX", 1.12f, 1.24f);
         zoom.setDuration(14000);
@@ -1083,6 +1227,7 @@ public class Launcher extends Activity {
         zoomY.start();
         showPage(0);
         refresh();
+        if (b == null && !getIntent().getBooleanExtra("autostart", false)) showTitleScreen();
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
         }
@@ -1091,7 +1236,12 @@ public class Launcher extends Activity {
 
     private void showPage(int idx) {
         if (pages == null) return;
-        if (hero != null) hero.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
+        if (heading != null) {
+            crumb.setText("Devil May Cry 5  /  0" + (idx + 1) + " of 0" + pages.length);
+            heading.setText(PAGE_TITLES[idx]);
+            blurb.setText(PAGE_BLURBS[idx]);
+            for (int i = 2; i < info.getChildCount(); i++) info.getChildAt(i).setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
+        }
         for (int i = 0; i < pages.length; i++) {
             boolean sel = i == idx;
             pages[i].setVisibility(sel ? View.VISIBLE : View.GONE);
@@ -1103,32 +1253,6 @@ public class Launcher extends Activity {
             menuBtns[i].setSelected(sel);
         }
         if (bgView != null) bgView.animate().translationX(-dp(14) * idx).setDuration(500).start();
-    }
-
-    private void styleButtons(View v) {
-        if (v instanceof Button) {
-            Button b = (Button) v;
-            boolean isPlay = (b == play);
-            boolean isMenu = false;
-            for (Button m : menuBtns) if (m == b) isMenu = true;
-            b.setBackground(isPlay ? Dmc5Ui.primary(this) : Dmc5Ui.control(this));
-            b.setStateListAnimator(null);
-            b.setTextColor(Dmc5Ui.text(this));
-            Dmc5Ui.type(b, isPlay ? 24 : isMenu ? 15 : 13, isPlay || isMenu, isPlay ? 0.35f : isMenu ? 0.16f : 0.05f);
-            b.setGravity(isPlay ? android.view.Gravity.CENTER
-                    : android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-            b.setMinHeight(dp(48));
-            b.setPadding(dp(14), dp(8), dp(12), dp(8));
-            ViewGroup.LayoutParams lp = b.getLayoutParams();
-            if (lp instanceof LinearLayout.LayoutParams) {
-                LinearLayout.LayoutParams ll = (LinearLayout.LayoutParams) lp;
-                ll.setMargins(dp(2), dp(2), dp(2), dp(2));
-                b.setLayoutParams(ll);
-            }
-        } else if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) styleButtons(g.getChildAt(i));
-        }
     }
 
     @Override protected void onResume() {
@@ -1325,7 +1449,7 @@ public class Launcher extends Activity {
 
     private SharedPreferences fgPrefs() { return getSharedPreferences(PREFS, MODE_PRIVATE); }
     private LinearLayout fgRow() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setPadding(0, dp(6), 0, 0); pages[3].addView(r); return r; }
-    private Button fgButton(LinearLayout row, View.OnClickListener l) { Button b = new Button(this); b.setOnClickListener(l); row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)); return b; }
+    private Button fgButton(LinearLayout row, View.OnClickListener l) { Button b = new Dmc5Ui.Row(this); b.setOnClickListener(l); row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)); return b; }
     private void pickLossless() { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); startActivityForResult(i, PICK_LSFG); }
     private void pickDriver() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);

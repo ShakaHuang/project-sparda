@@ -67,18 +67,18 @@ final class GfxMenu {
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(16), dp(11), dp(16), dp(11));
+        r.setPadding(dp(20), dp(11), dp(20), dp(11));
         r.setBackground(Dmc5Ui.control(a));
-        r.setMinimumHeight(dp(48));
+        r.setMinimumHeight(dp(52));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+        lp.setMargins(0, 0, 0, 0);
         r.setLayoutParams(lp);
 
         TextView label = new TextView(a);
         label.setText((String) OPTS[i][1]);
         label.setTextColor(a.getColor(R.color.dmc_bone));
-        Dmc5Ui.type(label, 13, false, 0.08f);
+        Dmc5Ui.type(label, 15, true, 0.08f);
         r.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView val = new TextView(a);
