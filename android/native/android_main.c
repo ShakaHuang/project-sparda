@@ -639,7 +639,7 @@ static void enforce_dmc5_display(const char *path, int res_idx, const char *gfx_
 /* Seed dmc5config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
-static void seed_dmc5_config(const char *userdir, int sw, int sh, int ow, int oh, int fps_cap, const char *preset)
+static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, const char *preset)
 {
     char dir[1400], p[1500], mp[1500];
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
@@ -671,10 +671,10 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int ow, int oh
     }
     int res_idx = -1;
     for (int i = 0, mw = 0, mh = 0; w64_user32_mode(i, &mw, &mh); i++) {
-        if (mw == ow && mh == oh) { res_idx = i; break; }
+        if (mw == sw && mh == sh) { res_idx = i; break; }
     }
     if (res_idx < 0)
-        w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", ow, oh);
+        w64_log("[android] WARN %dx%d not in mode list, PCResolution left alone", sw, sh);
     { const char *e = getenv("W64_PCRES"); if (e && *e) res_idx = atoi(e); }
 
     /* Default: Balanced.
@@ -773,7 +773,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int ow, int oh
         "PCRaytracingAO=0\r\n"
         "[Display]\r\n"
         "HDRmode=0\r\n",
-        ow, oh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
+        sw, sh, winmode == 1 ? "True" : "False", win_name, "VARIABLE",
         winmode, res_idx < 0 ? 0 : res_idx, fr, vsync, rmethod, imgq, tex, samp, mesh, aa, mblur, shd, shdcache, ao, bloom, flare, vol, refl, ssss, dof, lens, grain, cshd, part, fsr);
     fclose(f);
 
@@ -1002,10 +1002,10 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     const char *rs = getenv("W64_RENDER_SIZE");
     if (rs) sscanf(rs, "%dx%d", &iw, &ih);
     if (iw < ih) { int t = iw; iw = ih; ih = t; }
-    int ow = iw, oh = ih;   /* swapchain follows launcher; no fixed 1564x720 lock */
-    g_sw = ow; g_sh = oh;
+       /* swapchain follows launcher; no fixed 1564x720 lock */
+    g_sw = iw; g_sh = ih;
     w64_log("[diag] W64_RENDER_SIZE=%s internal=%dx%d swapchain=%dx%d panel=%dx%d",
-            rs ? rs : "(null)", iw, ih, ow, oh, panel_w, panel_h);
+            rs ? rs : "(null)", iw, ih, iw, ih, panel_w, panel_h);
     const char *fps_env = getenv("W64_FPS_CAP");
     int parsed_fps = (fps_env && *fps_env) ? atoi(fps_env) : 60;
     int fps_cap = (parsed_fps == 30 || parsed_fps == 48 || parsed_fps == 60) ? parsed_fps : 60;
@@ -1022,7 +1022,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
     setenv("W64_INI_LOG", "1", 0);   /* diagnostic: log every ini key the game reads */
-    seed_dmc5_config(w64_userdir, iw, ih, ow, oh, fps_cap, preset);
+    seed_dmc5_config(w64_userdir, iw, ih, fps_cap, preset);
 
     /* Load initial rumble mode and mouse sensitivity from launcher env vars. */
     {

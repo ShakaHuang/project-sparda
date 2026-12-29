@@ -130,39 +130,14 @@ public class Dmc5Activity extends SDLActivity {
             String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
             int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
             nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
-            int aspNum = 0, aspDen = 0;
-            if ("16_9".equals(aspectMode)) { aspNum = 16; aspDen = 9; }
-            else if ("16_10".equals(aspectMode)) { aspNum = 16; aspDen = 10; }
-            else if ("4_3".equals(aspectMode)) { aspNum = 4; aspDen = 3; }
-            boolean forceAspect = aspNum > 0;
-            DisplayMetrics dm = new DisplayMetrics();
-            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-            int dispW = Math.max(dm.widthPixels, dm.heightPixels), dispH = Math.min(dm.widthPixels, dm.heightPixels);
-            int viewW = dispW, viewH = dispH;
-            if (forceAspect) {
-                if (dispW * aspDen > dispH * aspNum) { viewH = dispH; viewW = Math.round((float) dispH * aspNum / (float) aspDen); }
-                else if (dispW * aspDen < dispH * aspNum) { viewW = dispW; viewH = Math.round((float) dispW * aspDen / (float) aspNum); }
-            }
-            if (!"native".equals(resMode) || forceAspect) {
-                int maxW = "360".equals(resMode) ? 640 : "450".equals(resMode) ? 800 : "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
-                if ("4_3".equals(aspectMode) && !"native".equals(resMode)) {
-                    maxW = "360".equals(resMode) ? 480 : "450".equals(resMode) ? 600 : "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
-                }
-                int sw = Math.min(viewW, maxW);
-                sw = Math.max(480, (sw / 4) * 4);
-                int sh = Math.max(360, Math.round((float) sw * viewH / viewW / 4f) * 4);
-                if ("16_9".equals(aspectMode)) {
-                    if (sw == 1920) sh = 1080; else if (sw == 1600) sh = 900; else if (sw == 1280) sh = 720; else if (sw == 960) sh = 540; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360;
-                } else if ("16_10".equals(aspectMode)) {
-                    if (sw == 1920) sh = 1200; else if (sw == 1600) sh = 1000; else if (sw == 1280) sh = 800; else if (sw == 960) sh = 600; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400;
-                } else if ("4_3".equals(aspectMode)) {
-                    if (sw == 1440) sh = 1080; else if (sw == 1200) sh = 900; else if (sw == 960) sh = 720; else if (sw == 800) sh = 600; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360;
-                }
-                boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
-                nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
-                nativeSetenv("W64_OUTPUT_SIZE", viewW + "x" + viewH);
-                nativeSetenv("W64_RENDER_SIZE", sw + "x" + sh);
-                Log.i("DMC5Recomp", "early render env " + sw + "x" + sh + " res=" + resMode + " aspect=" + aspectMode);
+            int[] panel = Launcher.panelSize(this);
+            int[] view = RenderRes.viewSize(aspectMode, panel[0], panel[1]);
+            int[] rs = RenderRes.renderSize(resMode, aspectMode, panel[0], panel[1]);
+            boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
+            nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
+            nativeSetenv("W64_OUTPUT_SIZE", view[0] + "x" + view[1]);
+            nativeSetenv("W64_RENDER_SIZE", rs[0] + "x" + rs[1]);
+            Log.i("DMC5Recomp", "early render env " + rs[0] + "x" + rs[1] + " res=" + resMode + " aspect=" + aspectMode + " panel=" + panel[0] + "x" + panel[1]);
             }
         } catch (Throwable t) {
             Log.w("DMC5Recomp", "applyRenderEnvEarly failed: " + t);
@@ -323,62 +298,23 @@ public class Dmc5Activity extends SDLActivity {
         nativeSetenv("DMC5_LSFG_FLOW", String.valueOf(prefs.getInt(Launcher.PREF_LSFG_FLOW, 25)));
         nativeSetenv("DMC5_LSFG_DLL", Launcher.lsfgDll(this).getAbsolutePath());
         String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
-        int aspNum = 0, aspDen = 0;
-        if ("16_9".equals(aspectMode)) { aspNum = 16; aspDen = 9; }
-        else if ("16_10".equals(aspectMode)) { aspNum = 16; aspDen = 10; }
-        else if ("4_3".equals(aspectMode)) { aspNum = 4; aspDen = 3; }
-        boolean forceAspect = aspNum > 0;
-        DisplayMetrics dm = new DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-        int dispW = Math.max(dm.widthPixels, dm.heightPixels), dispH = Math.min(dm.widthPixels, dm.heightPixels);
-        int viewW = dispW, viewH = dispH;
-        if (forceAspect) {
-            if (dispW * aspDen > dispH * aspNum) {
-                viewH = dispH;
-                viewW = Math.round((float) dispH * aspNum / (float) aspDen);
-            } else if (dispW * aspDen < dispH * aspNum) {
-                viewW = dispW;
-                viewH = Math.round((float) dispW * aspDen / (float) aspNum);
-            }
-            RelativeLayout.LayoutParams slp = new RelativeLayout.LayoutParams(viewW, viewH);
+        int[] panel = Launcher.panelSize(this);
+        int[] view = RenderRes.viewSize(aspectMode, panel[0], panel[1]);
+        int[] rs = RenderRes.renderSize(resMode, aspectMode, panel[0], panel[1]);
+        if (!"full".equals(aspectMode)) {
+            RelativeLayout.LayoutParams slp = new RelativeLayout.LayoutParams(view[0], view[1]);
             slp.addRule(RelativeLayout.CENTER_IN_PARENT);
             mSurface.setLayoutParams(slp);
         } else {
             mSurface.setLayoutParams(new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-
-        if (!"native".equals(resMode) || forceAspect) {
-            int maxW = "360".equals(resMode) ? 640 : "450".equals(resMode) ? 800 : "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : "native".equals(resMode) ? viewW : 1280;
-            if ("4_3".equals(aspectMode) && !"native".equals(resMode)) {
-                maxW = "360".equals(resMode) ? 480 : "450".equals(resMode) ? 600 : "540".equals(resMode) ? 800 : "900".equals(resMode) ? 1200 : "1080".equals(resMode) ? 1440 : 960;
-            }
-            int sw = Math.min(viewW, maxW);
-            sw = Math.max(480, (sw / 4) * 4);
-            int sh = Math.max(360, Math.round((float) sw * viewH / viewW / 4f) * 4);
-            if ("16_9".equals(aspectMode)) {
-                if (sw == 1920) sh = 1080;
-                else if (sw == 1600) sh = 900;
-                else if (sw == 1280) sh = 720;
-                else if (sw == 960) sh = 540; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360; else if (sw == 800) sh = 450; else if (sw == 640) sh = 360;
-            } else if ("16_10".equals(aspectMode)) {
-                if (sw == 1920) sh = 1200;
-                else if (sw == 1600) sh = 1000;
-                else if (sw == 1280) sh = 800;
-                else if (sw == 960) sh = 600; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400; else if (sw == 800) sh = 500; else if (sw == 640) sh = 400;
-            } else if ("4_3".equals(aspectMode)) {
-                if (sw == 1440) sh = 1080;
-                else if (sw == 1200) sh = 900;
-                else if (sw == 960) sh = 720;
-                else if (sw == 800) sh = 600; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360; else if (sw == 600) sh = 450; else if (sw == 480) sh = 360;
-            }
-            boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
-            Log.i("DMC5Recomp", "render surface " + sw + "x" + sh + " aspect=" + aspectMode + " view=" + viewW + "x" + viewH + " (display " + dispW + "x" + dispH + ") presentFsr=" + presentFsr);
-            nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
-            nativeSetenv("W64_OUTPUT_SIZE", viewW + "x" + viewH);
-            if (presentFsr) mSurface.getHolder().setFixedSize(viewW, viewH);
-            else mSurface.getHolder().setFixedSize(sw, sh);
-            nativeSetenv("W64_RENDER_SIZE", sw + "x" + sh);
-        }
+        boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
+        Log.i("DMC5Recomp", "render surface " + rs[0] + "x" + rs[1] + " aspect=" + aspectMode + " view=" + view[0] + "x" + view[1] + " panel=" + panel[0] + "x" + panel[1] + " presentFsr=" + presentFsr);
+        nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
+        nativeSetenv("W64_OUTPUT_SIZE", view[0] + "x" + view[1]);
+        if (presentFsr) mSurface.getHolder().setFixedSize(view[0], view[1]);
+        else mSurface.getHolder().setFixedSize(rs[0], rs[1]);
+        nativeSetenv("W64_RENDER_SIZE", rs[0] + "x" + rs[1]);
     }
 
 

@@ -429,6 +429,11 @@ public class Launcher extends Activity {
         return "720";
     }
 
+    static int[] panelSize(android.content.Context c) {
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        ((android.app.Activity) c).getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        return new int[]{Math.max(dm.widthPixels, dm.heightPixels), Math.min(dm.widthPixels, dm.heightPixels)};
+    }
     private void updateSettingButtons() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
 
@@ -439,14 +444,8 @@ public class Launcher extends Activity {
         presetBtn.setText("custom".equals(preset) ? "Preset: Custom" : getString(R.string.setting_preset, getString(pStr)));
 
         String res = p.getString(PREF_RES, defaultRes());
-        int resStr = R.string.res_720p;
-        if ("360".equals(res)) resStr = R.string.res_360p;
-        else if ("450".equals(res)) resStr = R.string.res_450p;
-        else if ("540".equals(res)) resStr = R.string.res_540p;
-        else if ("900".equals(res)) resStr = R.string.res_900p;
-        else if ("1080".equals(res)) resStr = R.string.res_1080p;
-        else if ("native".equals(res)) resStr = R.string.res_native;
-        resBtn.setText(getString(R.string.setting_res, getString(resStr)));
+        int[] panel = panelSize(this);
+        resBtn.setText(getString(R.string.setting_res, RenderRes.label(res, p.getString(PREF_ASPECT, "full"), panel[0], panel[1])));
 
         int fps = p.getInt(PREF_FPS, defaultFps());
         int fpsStr = (fps == 30) ? R.string.fps_30 : (fps == 48) ? R.string.fps_48 : R.string.fps_60;
@@ -591,6 +590,9 @@ public class Launcher extends Activity {
             sb.append(" / SoC ").append(Build.SOC_MODEL);
         }
         sb.append(")\n");
+        int[] hdrPanel = panelSize(this);
+        int[] hdrRs = RenderRes.renderSize(p.getString(PREF_RES, defaultRes()), p.getString(PREF_ASPECT, "full"), hdrPanel[0], hdrPanel[1]);
+        sb.append("Render: ").append(hdrRs[0]).append('x').append(hdrRs[1]).append(" panel=").append(hdrPanel[0]).append('x').append(hdrPanel[1]).append('\n');
         sb.append("Launcher Settings: res=").append(p.getString(PREF_RES, defaultRes()))
           .append(" aspect=").append(p.getString(PREF_ASPECT, "full"))
           .append(" interlaced=").append(p.getString(PREF_INTERLACED, "auto"))
@@ -954,7 +956,7 @@ public class Launcher extends Activity {
         resBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_RES, defaultRes());
-            String next = "720".equals(cur) ? "900" : "900".equals(cur) ? "1080" : "1080".equals(cur) ? "native" : "native".equals(cur) ? "360" : "360".equals(cur) ? "450" : "450".equals(cur) ? "540" : "720";
+            String next = RenderRes.next(cur);
             p.edit().putString(PREF_RES, next).apply();
             updateSettingButtons();
         });
