@@ -50,7 +50,17 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
           df -h
 
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/huang.keystore"
+
       - name: Build clean-room Lazy JIT APK
+        env:
+          DMC5_KEYSTORE: ${{ runner.temp }}/huang.keystore
+          DMC5_KEYSTORE_PASSWORD: ${{ secrets.DMC5_KEYSTORE_PASSWORD }}
+          DMC5_KEY_ALIAS: release
+          DMC5_KEY_PASSWORD: ${{ secrets.DMC5_KEY_PASSWORD }}
         run: |
           chmod +x build.sh tools/build.sh tools/build_android_so.sh tools/fetch_deps.sh
           ./build.sh --lazy
