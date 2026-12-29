@@ -645,7 +645,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v10", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v11", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -792,7 +792,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     static const char *const ao_q[] = {"OFF", "LOW", "HIGH"};
 #define ON(x) ((x) == 0 ? "true" : "false")          /* menu booleans: 0 = On */
     const struct { const char *k, *v; } legacy[] = {
-        {"RenderingMethod", rmethod ? "Interlace" : "Normal"},
+        {"RenderingMethod", rmethod ? "Interlaced" : "Normal"},
         {"AntiAliasing", PICK(aa_q, aa)},
         {"MotionBlurEnable", ON(mblur)},
         {"DepthOfFiledEnable", ON(dof)},
