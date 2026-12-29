@@ -645,7 +645,7 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/dmc5config.ini", dir);
-    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v11", userdir);
+    snprintf(mp, sizeof mp, "%s/.cfg_dmc5_v12", userdir);
     long pages = sysconf(_SC_PHYS_PAGES), ps = sysconf(_SC_PAGESIZE);
     uint64_t ram = (pages > 0 && ps > 0) ? (uint64_t)pages * (uint64_t)ps : (8ull << 30);
     int low_ram = (ram <= (9ull << 30));
@@ -784,12 +784,12 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
     fclose(f);
 
     /* The game reads these legacy keys, not the PC* ones above. */
-    static const char *const sh_q[] = {"LOW", "STANDARD", "HIGH", "HIGHEST", "HIGHEST"};
+    static const char *const sh_q[] = {"LOWEST", "LOW", "STANDARD", "HIGH", "HIGHEST", "HIGHEST"};
     static const char *const mesh_q[] = {"LOW", "STANDARD", "HIGH", "HIGHEST"};
-    static const char *const tex_q[] = {"LOW", "LOW", "STANDARD", "HIGH", "HIGH", "HIGHEST", "HIGHEST"};
+    static const char *const tex_q[] = {"LOWEST", "LOW", "LOW", "STANDARD", "HIGH", "HIGHEST", "HIGHEST"};
     static const char *const samp_q[] = {"Bilinear", "Trilinear", "Anisotropic2", "Anisotropic4", "Anisotropic8", "Anisotropic16"};
     static const char *const aa_q[] = {"NONE", "FXAA", "TAA", "FXAA_TAA"};
-    static const char *const ao_q[] = {"OFF", "LOW", "HIGH"};
+    static const char *const ao_q[] = {"NONE", "LOW", "HIGH"};
 #define ON(x) ((x) == 0 ? "true" : "false")          /* menu booleans: 0 = On */
     const struct { const char *k, *v; } legacy[] = {
         {"RenderingMethod", rmethod ? "Interlaced" : "Normal"},
@@ -812,6 +812,10 @@ static void seed_dmc5_config(const char *userdir, int sw, int sh, int fps_cap, c
         {"LensFlareEnable", ON(flare)},
         {"ChromaticAberration", lens ? "true" : "false"},
         {"ColorSpace", "SRGB"},
+        {"OptionRenderReset", "false"},
+        {"FovHackEnable", "false"},
+        {"Fov", "40"},
+        {"EffectVolume", "1"},
     };
 #undef ON
     for (size_t i = 0; i < sizeof legacy / sizeof *legacy; i++) set_dmc5_key(p, legacy[i].k, legacy[i].v);
