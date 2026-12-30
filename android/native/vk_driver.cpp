@@ -256,6 +256,54 @@ static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCr
     return r;
 }
 
+/* MaliBridge's layer fakes BC in the format-feature queries but hands the image-format
+ * queries to the driver, which rejects BC on Mali. DXVK asks those before every texture,
+ * so D3D11 CreateTexture2D failed with E_INVALIDARG. Ask with the format the layer can
+ * decode into instead; the limits are what the app needs. */
+static PFN_vkGetPhysicalDeviceImageFormatProperties g_layer_ifp = nullptr;
+static PFN_vkGetPhysicalDeviceImageFormatProperties2 g_layer_ifp2 = nullptr;
+
+static VkFormat bcStandIn(VkFormat f) {
+    switch (f) {
+    case VK_FORMAT_BC1_RGB_UNORM_BLOCK: case VK_FORMAT_BC1_RGBA_UNORM_BLOCK:
+    case VK_FORMAT_BC2_UNORM_BLOCK: case VK_FORMAT_BC3_UNORM_BLOCK:
+    case VK_FORMAT_BC7_UNORM_BLOCK: return VK_FORMAT_R8G8B8A8_UNORM;
+    case VK_FORMAT_BC1_RGB_SRGB_BLOCK: case VK_FORMAT_BC1_RGBA_SRGB_BLOCK:
+    case VK_FORMAT_BC2_SRGB_BLOCK: case VK_FORMAT_BC3_SRGB_BLOCK:
+    case VK_FORMAT_BC7_SRGB_BLOCK: return VK_FORMAT_R8G8B8A8_SRGB;
+    case VK_FORMAT_BC4_UNORM_BLOCK: return VK_FORMAT_R8_UNORM;
+    case VK_FORMAT_BC4_SNORM_BLOCK: return VK_FORMAT_R8_SNORM;
+    case VK_FORMAT_BC5_UNORM_BLOCK: return VK_FORMAT_R8G8_UNORM;
+    case VK_FORMAT_BC5_SNORM_BLOCK: return VK_FORMAT_R8G8_SNORM;
+    case VK_FORMAT_BC6H_UFLOAT_BLOCK: case VK_FORMAT_BC6H_SFLOAT_BLOCK:
+        return VK_FORMAT_R16G16B16A16_SFLOAT;
+    default: return VK_FORMAT_UNDEFINED;
+    }
+}
+
+static VkResult VKAPI_CALL bcImageFormatProps(VkPhysicalDevice pd, VkFormat format, VkImageType type,
+        VkImageTiling tiling, VkImageUsageFlags usage, VkImageCreateFlags flags, VkImageFormatProperties* out) {
+    VkResult r = g_layer_ifp(pd, format, type, tiling, usage, flags, out);
+    VkFormat sub = bcStandIn(format);
+    if (r != VK_ERROR_FORMAT_NOT_SUPPORTED || sub == VK_FORMAT_UNDEFINED || tiling != VK_IMAGE_TILING_OPTIMAL)
+        return r;
+    return g_layer_ifp(pd, sub, type, tiling, usage,
+                       flags & ~VkImageCreateFlags(VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT), out);
+}
+
+static VkResult VKAPI_CALL bcImageFormatProps2(VkPhysicalDevice pd, const VkPhysicalDeviceImageFormatInfo2* in,
+        VkImageFormatProperties2* out) {
+    VkResult r = g_layer_ifp2(pd, in, out);
+    VkFormat sub = bcStandIn(in->format);
+    if (r != VK_ERROR_FORMAT_NOT_SUPPORTED || sub == VK_FORMAT_UNDEFINED || in->tiling != VK_IMAGE_TILING_OPTIMAL)
+        return r;
+    VkPhysicalDeviceImageFormatInfo2 alt = *in;
+    alt.pNext = nullptr; /* a view-format list would still name the BC formats */
+    alt.format = sub;
+    alt.flags &= ~VkImageCreateFlags(VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT);
+    return g_layer_ifp2(pd, &alt, out);
+}
+
 static PFN_vkVoidFunction VKAPI_CALL bcnGipa(VkInstance inst, const char* name) {
     if (inst == VK_NULL_HANDLE && std::strcmp(name, "vkCreateInstance") == 0)
         return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateInstance);
@@ -266,6 +314,14 @@ static PFN_vkVoidFunction VKAPI_CALL bcnGipa(VkInstance inst, const char* name) 
         if (g_layer_gdpa && std::strcmp(name, "vkGetDeviceProcAddr") == 0)
             return reinterpret_cast<PFN_vkVoidFunction>(g_layer_gdpa);
         if (auto f = g_layer_gipa(inst, name)) {
+            if (g_layer_is_malibridge && std::strcmp(name, "vkGetPhysicalDeviceImageFormatProperties") == 0) {
+                g_layer_ifp = reinterpret_cast<PFN_vkGetPhysicalDeviceImageFormatProperties>(f);
+                return reinterpret_cast<PFN_vkVoidFunction>(bcImageFormatProps);
+            }
+            if (g_layer_is_malibridge && std::strncmp(name, "vkGetPhysicalDeviceImageFormatProperties2", 41) == 0) {
+                g_layer_ifp2 = reinterpret_cast<PFN_vkGetPhysicalDeviceImageFormatProperties2>(f);
+                return reinterpret_cast<PFN_vkVoidFunction>(bcImageFormatProps2);
+            }
             if (std::strcmp(name, "vkCreateDevice") == 0) {
                 g_layer_create_device = reinterpret_cast<PFN_vkCreateDevice>(f);
                 return reinterpret_cast<PFN_vkVoidFunction>(bcnCreateDevice);
