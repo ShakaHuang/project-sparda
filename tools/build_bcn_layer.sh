@@ -11,6 +11,10 @@ if [ ! -d "$SRC" ]; then
   git -C "$SRC" submodule update -q --init --recursive
 fi
 cp "$ROOT/android/native/bcn_layer_exports.cpp" "$SRC/src/"
+for p in "$ROOT"/patches/bcn_layer/*.patch; do
+  # skip if already applied; otherwise fail the build rather than ship unpatched
+  git -C "$SRC" apply --reverse --check "$p" 2>/dev/null || git -C "$SRC" apply "$p"
+done
 SLANG=$ROOT/third_party/slang
 if [ ! -x "$SLANG/bin/slangc" ]; then
   mkdir -p "$SLANG"

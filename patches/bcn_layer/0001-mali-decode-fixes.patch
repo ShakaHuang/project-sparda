@@ -1,0 +1,162 @@
+diff --git a/src/bcn_layer.hpp b/src/bcn_layer.hpp
+index 5768fd8..449435c 100755
+--- a/src/bcn_layer.hpp
++++ b/src/bcn_layer.hpp
+@@ -1,6 +1,8 @@
+ #ifndef __BCN_LAYER_HPP
+ #define __BCN_LAYER_HPP
+ 
++#include <mutex>
++#include <shared_mutex>
+ #include "vulkan/vk_layer.h"
+ #include "vk_func.hpp"
+ #include "logger.hpp"
+@@ -37,6 +39,9 @@ void* GetKey(T item) {
+ 
+ extern std::mutex global_lock;
+ typedef std::lock_guard<std::mutex> scoped_lock;
++// Guards image/buffer/command-buffer maps: DXVK looks them up and inserts from
++// different threads. Lock order: global_lock, then map_lock.
++inline std::shared_mutex map_lock;
+ 
+ // Object pool for pairs of semaphores and fences for staging resources
+ // cleanup signaling
+diff --git a/src/buffer.cpp b/src/buffer.cpp
+index dfd6dde..80adfeb 100755
+--- a/src/buffer.cpp
++++ b/src/buffer.cpp
+@@ -84,6 +84,7 @@ create_staging_buffer(struct device *dev, int size, VkFormat format, int width,
+ struct buffer *
+ find_buffer(VkBuffer buffer)
+ {
++	std::shared_lock<std::shared_mutex> r(map_lock);
+ 	auto it = buffersMap.find(buffer);
+ 
+ 	if (it == buffersMap.end())
+@@ -126,7 +127,10 @@ BCnLayer_CreateBuffer(VkDevice device,
+ 
+ 	{
+ 		scoped_lock l(global_lock);
+-		buffersMap[*pBuffer] = std::move(buf);
++		{
++		    std::unique_lock<std::shared_mutex> w(map_lock);
++		    buffersMap[*pBuffer] = std::move(buf);
++		}
+ 	}
+ 
+ 	return VK_SUCCESS;
+@@ -209,5 +213,8 @@ BCnLayer_DestroyBuffer(VkDevice device,
+ 		return;
+ 
+ 	dev->table.DestroyBuffer(device, buffer, pAllocator);
+-	buffersMap.erase(buffer);
++	{
++	    std::unique_lock<std::shared_mutex> w(map_lock);
++	    buffersMap.erase(buffer);
++	}
+ }
+diff --git a/src/command_buffer.cpp b/src/command_buffer.cpp
+index 47a91a5..31f6eed 100755
+--- a/src/command_buffer.cpp
++++ b/src/command_buffer.cpp
+@@ -12,6 +12,7 @@ std::unordered_map<VkCommandBuffer, std::shared_ptr<struct command_buffer>> comm
+ struct command_buffer *
+ get_command_buffer(VkCommandBuffer commandbuffer)
+ {
++	std::shared_lock<std::shared_mutex> r(map_lock);
+ 	auto it = commandBuffersMap.find(commandbuffer);
+ 
+ 	if (it == commandBuffersMap.end())
+@@ -71,7 +72,10 @@ VkResult DispatchOneShotAndSample(
+ 
+     {
+         scoped_lock l(global_lock);
+-        commandBuffersMap[commandBuffer] = cb;
++        {
++            std::unique_lock<std::shared_mutex> w(map_lock);
++            commandBuffersMap[commandBuffer] = cb;
++        }
+     }
+ 
+     VkCommandBufferBeginInfo begin_info = {
+@@ -132,7 +136,10 @@ VkResult DispatchOneShotAndSample(
+ cleanup_registry:
+     {
+         scoped_lock l(global_lock);
+-        commandBuffersMap.erase(commandBuffer);
++        {
++            std::unique_lock<std::shared_mutex> w(map_lock);
++            commandBuffersMap.erase(commandBuffer);
++        }
+     }
+     table.FreeCommandBuffers(dev->handle, command_pool, 1, &commandBuffer);
+     table.DestroyCommandPool(dev->handle, command_pool, nullptr);
+@@ -169,7 +176,10 @@ BCnLayer_AllocateCommandBuffers(VkDevice device,
+ 		cmd->reset_compute_state();
+ 		{
+ 			scoped_lock l(global_lock);
+-			commandBuffersMap[pCommandBuffers[i]] = cmd;
++			{
++			    std::unique_lock<std::shared_mutex> w(map_lock);
++			    commandBuffersMap[pCommandBuffers[i]] = cmd;
++			}
+ 		}
+ 	}
+ 
+@@ -194,7 +204,10 @@ BCnLayer_FreeCommandBuffers(VkDevice device,
+ 			continue;
+ 
+ 	    dev->table.FreeCommandBuffers(dev->handle, commandPool, 1, &cb->handle);
+-		commandBuffersMap.erase(pCommandBuffers[i]);
++		{
++		    std::unique_lock<std::shared_mutex> w(map_lock);
++		    commandBuffersMap.erase(pCommandBuffers[i]);
++		}
+ 	}
+ }
+ 
+diff --git a/src/image.cpp b/src/image.cpp
+index 748f686..2138202 100755
+--- a/src/image.cpp
++++ b/src/image.cpp
+@@ -5,6 +5,7 @@ std::unordered_map<VkImage, std::unique_ptr<struct image>> imagesMap;
+ 
+ struct image *
+ find_image(VkImage image) {
++	std::shared_lock<std::shared_mutex> r(map_lock);
+ 	auto it = imagesMap.find(image);
+ 
+ 	if (it == imagesMap.end())
+@@ -82,7 +83,9 @@ BCnLayer_CreateImage(VkDevice device,
+ 		else if (transcode_to_astc)
+ 			target_format = get_format_for_bcn_to_astc(dev, pCreateInfo->format);
+ 	    create_info.format = target_format;
+-		if (!transcode_to_etc2 && !transcode_to_astc)
++		// STORAGE is only needed for direct image-view writes; it is invalid on
++		// R8G8B8A8_SRGB targets, so never add it on the staging-buffer path.
++		if (!transcode_to_etc2 && !transcode_to_astc && dev->use_image_view)
+ 	        create_info.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+ 
+ 		// https://docs.vulkan.org/spec/latest/chapters/resources.html#VUID-VkImageCreateInfo-flags-04738
+@@ -142,7 +145,10 @@ BCnLayer_CreateImage(VkDevice device,
+ 
+     {
+     	scoped_lock l(global_lock);
+-    	imagesMap[*pImage] = std::move(image);
++    	{
++    	    std::unique_lock<std::shared_mutex> w(map_lock);
++    	    imagesMap[*pImage] = std::move(image);
++    	}
+     }
+ 
+ 	return VK_SUCCESS;
+@@ -195,5 +201,8 @@ BCnLayer_DestroyImage(VkDevice device,
+ 		return;
+ 
+ 	dev->table.DestroyImage(device, image, pAllocator);	
+-	imagesMap.erase(image);
++	{
++	    std::unique_lock<std::shared_mutex> w(map_lock);
++	    imagesMap.erase(image);
++	}
+ }
