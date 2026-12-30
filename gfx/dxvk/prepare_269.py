@@ -556,6 +556,310 @@ replace("src/dxvk/dxvk_device_info.cpp",
         "ENABLE_FEATURE(vk11, shaderDrawParameters, true)",
         "ENABLE_FEATURE(vk11, shaderDrawParameters, false)")
 
+# 15. No VK_EXT_robustness2 nullDescriptor (stock Mali): DXVK 2.x writes VK_NULL_HANDLE
+# for every unbound D3D11 slot, which the driver dereferences (SIGSEGV in libGLES_mali).
+# Step 14 only stopped requiring the feature; bind zero-filled dummies instead.
+replace("src/dxvk/dxvk_unbound.h",
+        "    VkSampler samplerHandle();\n",
+        """    VkSampler samplerHandle();
+
+    /**
+     * \\brief Replaces a null descriptor with a zero-filled dummy
+     * Only for devices without the nullDescriptor feature.
+     */
+    void patchNullDescriptor(
+            VkDescriptorType      type,
+            VkImageViewType       viewType,
+            bool                  multisampled,
+            DxvkLegacyDescriptor& info);
+
+    /** \\brief Dummy vertex buffer slice */
+    DxvkResourceBufferInfo dummySlice();
+
+    /** \\brief Dummy sampled image view in GENERAL layout */
+    VkImageView dummyView(VkImageViewType viewType, bool multisampled);
+""")
+replace("src/dxvk/dxvk_unbound.h",
+        "    Rc<DxvkBuffer> createBuffer();\n",
+        """    Rc<DxvkBuffer> createBuffer();
+
+    void createDummyViews();
+
+    std::once_flag                  m_viewsOnce;
+    std::array<VkImage, 4>          m_images  = { };
+    std::array<VkDeviceMemory, 4>   m_memory  = { };
+    std::array<VkImageView, 7>      m_views   = { };
+    std::array<VkImageView, 2>      m_msViews = { };
+    VkBufferView                    m_texelView = VK_NULL_HANDLE;
+""")
+replace("src/dxvk/dxvk_unbound.h", "#include <mutex>\n",
+        "#include <array>\n#include <mutex>\n\n#include \"dxvk_descriptor.h\"\n")
+replace("src/dxvk/dxvk_unbound.cpp",
+        """  DxvkUnboundResources::~DxvkUnboundResources() {
+    
+  }
+""",
+        """  DxvkUnboundResources::~DxvkUnboundResources() {
+    auto vk = m_device->vkd();
+
+    for (auto v : m_views)   vk->vkDestroyImageView(vk->device(), v, nullptr);
+    for (auto v : m_msViews) vk->vkDestroyImageView(vk->device(), v, nullptr);
+    vk->vkDestroyBufferView(vk->device(), m_texelView, nullptr);
+    for (auto i : m_images)  vk->vkDestroyImage(vk->device(), i, nullptr);
+    for (auto m : m_memory)  vk->vkFreeMemory(vk->device(), m, nullptr);
+  }
+
+
+  DxvkResourceBufferInfo DxvkUnboundResources::dummySlice() {
+    bufferHandle();
+    auto slice = m_buffer->getSliceHandle();
+    return { slice.handle, slice.offset, slice.length };
+  }
+
+
+  VkImageView DxvkUnboundResources::dummyView(VkImageViewType viewType, bool multisampled) {
+    std::call_once(m_viewsOnce, [this] { createDummyViews(); });
+
+    if (multisampled)
+      return m_msViews[viewType == VK_IMAGE_VIEW_TYPE_2D_ARRAY ? 1 : 0];
+
+    return m_views[uint32_t(viewType) < m_views.size() ? uint32_t(viewType) : uint32_t(VK_IMAGE_VIEW_TYPE_2D)];
+  }
+
+
+  void DxvkUnboundResources::patchNullDescriptor(
+          VkDescriptorType      type,
+          VkImageViewType       viewType,
+          bool                  multisampled,
+          DxvkLegacyDescriptor& info) {
+    switch (type) {
+      case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
+      case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE:
+      case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
+        if (!info.image.imageView) {
+          info.image.imageView = dummyView(viewType, multisampled);
+          info.image.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+        }
+        break;
+
+      case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
+      case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
+        if (!info.bufferView) {
+          std::call_once(m_viewsOnce, [this] { createDummyViews(); });
+          info.bufferView = m_texelView;
+        }
+        break;
+
+      case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+      case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
+      case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
+        if (!info.buffer.buffer) {
+          auto slice = dummySlice();
+          info.buffer = { slice.buffer, slice.offset, slice.size };
+        }
+        break;
+
+      default:
+        break;
+    }
+  }
+
+
+  void DxvkUnboundResources::createDummyViews() {
+    auto vk = m_device->vkd();
+    auto memProps = m_device->adapter()->memoryProperties();
+
+    auto check = [] (VkResult vr) {
+      if (vr != VK_SUCCESS)
+        throw DxvkError(str::format("DxvkUnboundResources: dummy resource failed: ", vr));
+    };
+
+    // 0: 1D, 1: 2D/cube (6 layers), 2: 3D, 3: 2D multisampled
+    for (uint32_t i = 0; i < m_images.size(); i++) {
+      VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
+      info.flags       = i == 1 ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
+      info.imageType   = i == 0 ? VK_IMAGE_TYPE_1D : i == 2 ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
+      info.format      = VK_FORMAT_R8G8B8A8_UNORM;
+      info.extent      = { 1, 1, 1 };
+      info.mipLevels   = 1;
+      info.arrayLayers = i == 1 ? 6 : 1;
+      info.samples     = i == 3 ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
+      info.tiling      = VK_IMAGE_TILING_OPTIMAL;
+      info.usage       = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
+                       | (i == 3 ? 0 : VK_IMAGE_USAGE_STORAGE_BIT);
+      check(vk->vkCreateImage(vk->device(), &info, nullptr, &m_images[i]));
+
+      VkMemoryRequirements req = { };
+      vk->vkGetImageMemoryRequirements(vk->device(), m_images[i], &req);
+
+      VkMemoryAllocateInfo alloc = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+      alloc.allocationSize = req.size;
+
+      for (uint32_t t = 0; t < memProps.memoryTypeCount; t++) {
+        if ((req.memoryTypeBits & (1u << t))
+         && (memProps.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+          alloc.memoryTypeIndex = t;
+          break;
+        }
+      }
+
+      check(vk->vkAllocateMemory(vk->device(), &alloc, nullptr, &m_memory[i]));
+      check(vk->vkBindImageMemory(vk->device(), m_images[i], m_memory[i], 0));
+    }
+
+    auto makeView = [&] (uint32_t image, VkImageViewType type, uint32_t layers) {
+      VkImageViewCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+      info.image    = m_images[image];
+      info.viewType = type;
+      info.format   = VK_FORMAT_R8G8B8A8_UNORM;
+      info.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layers };
+
+      VkImageView view = VK_NULL_HANDLE;
+      check(vk->vkCreateImageView(vk->device(), &info, nullptr, &view));
+      return view;
+    };
+
+    m_views[VK_IMAGE_VIEW_TYPE_1D]         = makeView(0, VK_IMAGE_VIEW_TYPE_1D, 1);
+    m_views[VK_IMAGE_VIEW_TYPE_1D_ARRAY]   = makeView(0, VK_IMAGE_VIEW_TYPE_1D_ARRAY, 1);
+    m_views[VK_IMAGE_VIEW_TYPE_2D]         = makeView(1, VK_IMAGE_VIEW_TYPE_2D, 1);
+    m_views[VK_IMAGE_VIEW_TYPE_2D_ARRAY]   = makeView(1, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 1);
+    m_views[VK_IMAGE_VIEW_TYPE_CUBE]       = makeView(1, VK_IMAGE_VIEW_TYPE_CUBE, 6);
+    m_views[VK_IMAGE_VIEW_TYPE_CUBE_ARRAY] = makeView(1, VK_IMAGE_VIEW_TYPE_CUBE_ARRAY, 6);
+    m_views[VK_IMAGE_VIEW_TYPE_3D]         = makeView(2, VK_IMAGE_VIEW_TYPE_3D, 1);
+    m_msViews[0]                           = makeView(3, VK_IMAGE_VIEW_TYPE_2D, 1);
+    m_msViews[1]                           = makeView(3, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 1);
+
+    bufferHandle();
+
+    VkBufferViewCreateInfo texel = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO };
+    texel.buffer = m_buffer->getSliceHandle().handle;
+    texel.offset = m_buffer->getSliceHandle().offset;
+    texel.range  = m_buffer->getSliceHandle().length;
+    texel.format = VK_FORMAT_R32_UINT;
+    check(vk->vkCreateBufferView(vk->device(), &texel, nullptr, &m_texelView));
+
+    // Transition to GENERAL and zero-fill, once
+    VkCommandPoolCreateInfo poolInfo = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
+    poolInfo.queueFamilyIndex = m_device->queues().graphics.queueFamily;
+
+    VkCommandPool pool = VK_NULL_HANDLE;
+    check(vk->vkCreateCommandPool(vk->device(), &poolInfo, nullptr, &pool));
+
+    VkCommandBufferAllocateInfo cmdInfo = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
+    cmdInfo.commandPool        = pool;
+    cmdInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    cmdInfo.commandBufferCount = 1;
+
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    check(vk->vkAllocateCommandBuffers(vk->device(), &cmdInfo, &cmd));
+
+    VkCommandBufferBeginInfo begin = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+    check(vk->vkBeginCommandBuffer(cmd, &begin));
+
+    std::array<VkImageMemoryBarrier2, 4> barriers = { };
+
+    for (uint32_t i = 0; i < m_images.size(); i++) {
+      barriers[i] = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
+      barriers[i].dstStageMask  = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+      barriers[i].dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+      barriers[i].oldLayout     = VK_IMAGE_LAYOUT_UNDEFINED;
+      barriers[i].newLayout     = VK_IMAGE_LAYOUT_GENERAL;
+      barriers[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      barriers[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      barriers[i].image = m_images[i];
+      barriers[i].subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, i == 1 ? 6u : 1u };
+    }
+
+    VkDependencyInfo dep = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+    dep.imageMemoryBarrierCount = barriers.size();
+    dep.pImageMemoryBarriers    = barriers.data();
+    vk->vkCmdPipelineBarrier2(cmd, &dep);
+
+    VkClearColorValue zero = { };
+
+    for (uint32_t i = 0; i < m_images.size(); i++) {
+      vk->vkCmdClearColorImage(cmd, m_images[i], VK_IMAGE_LAYOUT_GENERAL,
+        &zero, 1, &barriers[i].subresourceRange);
+    }
+
+    check(vk->vkEndCommandBuffer(cmd));
+
+    VkFenceCreateInfo fenceInfo = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VkFence fence = VK_NULL_HANDLE;
+    check(vk->vkCreateFence(vk->device(), &fenceInfo, nullptr, &fence));
+
+    VkCommandBufferSubmitInfo cmdSubmit = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO };
+    cmdSubmit.commandBuffer = cmd;
+
+    VkSubmitInfo2 submit = { VK_STRUCTURE_TYPE_SUBMIT_INFO_2 };
+    submit.commandBufferInfoCount = 1;
+    submit.pCommandBufferInfos    = &cmdSubmit;
+
+    m_device->lockSubmission();
+    VkResult vr = vk->vkQueueSubmit2(m_device->queues().graphics.queueHandle, 1, &submit, fence);
+    m_device->unlockSubmission();
+    check(vr);
+    check(vk->vkWaitForFences(vk->device(), 1, &fence, VK_TRUE, ~0ull));
+
+    vk->vkDestroyFence(vk->device(), fence, nullptr);
+    vk->vkDestroyCommandPool(vk->device(), pool, nullptr);
+  }
+""")
+
+# unbound slots in the regular binding path
+replace("src/dxvk/dxvk_context.cpp",
+        """            default:
+              /* nothing to do */;
+          }
+        }
+""",
+        """            default:
+              /* nothing to do */;
+          }
+        }
+
+        if (unlikely(!m_device->features().extRobustness2.nullDescriptor)) {
+          m_common->dummyResources().patchNullDescriptor(binding.getDescriptorType(),
+            binding.getViewType(), binding.isMultisampled(), descriptorInfo);
+        }
+""")
+replace("src/dxvk/dxvk_context.cpp",
+        """        buffers[i] = VK_NULL_HANDLE;
+        offsets[i] = 0;
+        lengths[i] = 0;
+        strides[i] = 0;
+      }""",
+        """        buffers[i] = VK_NULL_HANDLE;
+        offsets[i] = 0;
+        lengths[i] = 0;
+        strides[i] = 0;
+
+        if (unlikely(!m_device->features().extRobustness2.nullDescriptor)) {
+          auto slice = m_common->dummyResources().dummySlice();
+          buffers[i] = slice.buffer;
+          offsets[i] = slice.offset;
+          lengths[i] = slice.size;
+        }
+      }""")
+# meta copy / resolve leave the stencil slot null for depth-less sources
+_ctx = dst / "src/dxvk/dxvk_context.cpp"
+_t = _ctx.read_text()
+_old = """    if (views.srcStencilView) {
+      descriptorImages[1].imageView = views.srcStencilView->handle();
+      descriptorImages[1].imageLayout = srcLayout;
+    }
+"""
+_new = _old + """
+    if (!descriptorImages[1].imageView && !m_device->features().extRobustness2.nullDescriptor) {
+      descriptorImages[1].imageView = m_common->dummyResources().dummyView(VK_IMAGE_VIEW_TYPE_2D_ARRAY,
+        views.srcImageView->image()->info().sampleCount != VK_SAMPLE_COUNT_1_BIT);
+      descriptorImages[1].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    }
+"""
+if _t.count(_old) != 2:
+    sys.exit("prepare_269.py: expected 2 stencil descriptor sites")
+_ctx.write_text(_t.replace(_old, _new))
+
 # Record SHA256 of prepare_269.py for incremental builds
 sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()+b''.join(x.read_bytes() for x in sorted(pathlib.Path(__file__).resolve().parents[2].glob('patches/dxvk-gplall/*.patch')))).hexdigest()
 (dst / "PREPARE_269_SHA256").write_text(sha + "\n")
