@@ -404,6 +404,10 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
          * on sRGB images, which Vulkan does not allow without extra flags. */
         setenv("BCN_COMPUTE_IMAGE_VIEW", "0", 1);
         setenv("BCN_LAYER_LOG_LEVEL", "info,error", 1);
+        /* Black-screen check, only with the DXVK overlay on: the layer stamps a watermark on
+         * every texture it decodes, so "decode ran" can be told from "present failed". */
+        const char* hud = std::getenv("DXVK_HUD");
+        if (hud && *hud) setenv("BCN_ADD_WATERMARK", "1", 1);
         g_vk_gipa = reinterpret_cast<void*>(bcnGipa);
         std::strncat(g_vk_summary, " + BCn layer", sizeof(g_vk_summary) - std::strlen(g_vk_summary) - 1);
     }

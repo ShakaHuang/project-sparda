@@ -83,6 +83,23 @@ static void on_fault(int sig, siginfo_t *si, void *uc)
     w64_log("[CRASH] signal %d addr=%p host_pc=%p (%s in %s) lr=%#llx sp=%#llx guest_fn=%#llx+%#zx last_hostfn=%s",
             sig, si ? si->si_addr : NULL, hpc, hsym, hobj, lr, sp,
             (unsigned long long)gva, goff, w64_current_hostfn());
+#if defined(__aarch64__)
+    /* Native frames (frame-pointer walk): which library called into the faulting one.
+     * Symbolize with: llvm-addr2line -Cfe <unstripped .so> <offset> */
+    if (uc) {
+        uintptr_t fp = ((ucontext_t *)uc)->uc_mcontext.regs[29], low = (uintptr_t)sp;
+        for (int i = 0; i < 24 && fp >= low && fp - (uintptr_t)sp < (1u << 20) && !(fp & 7); i++) {
+            uintptr_t next = ((const uintptr_t *)fp)[0], ret = ((const uintptr_t *)fp)[1];
+            Dl_info f;
+            if (ret && dladdr((const void *)ret, &f) && f.dli_fname)
+                w64_log("[CRASH] #%d %s+%#lx %s", i, f.dli_fname, (unsigned long)(ret - (uintptr_t)f.dli_fbase),
+                        f.dli_sname ? f.dli_sname : "");
+            if (next <= fp) break;
+            low = next;
+            fp = next;
+        }
+    }
+#endif
 #ifdef W64_LAZY_JIT
     { void w64_jit_sync_fault(CPU *c); if (w64_teb) w64_jit_sync_fault(w64_cpu()); }
 #endif
@@ -935,6 +952,13 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 
     /* Dynamically load selected DXVK backend (1.9.2 or 2.6.9-gplall) with automatic fallback. */
     const char *dxvk_req = getenv("DMC5_DXVK_BACKEND");
+    /* Stock Mali (the BCn-layer case) has no nullDescriptor: DXVK 2.x segfaults inside
+     * libGLES_mali there. 1.9.2 binds its own dummy resources and never needs it. */
+    if (strstr(dmc5GetVulkanDriverSummary(), "+ BCn layer")) {
+        w64_log("[android] stock Mali: using DXVK 1.9.2 (launcher asked for %s)", dxvk_req ? dxvk_req : "default");
+        dxvk_req = "192";
+        setenv("DMC5_DXVK_BACKEND", "192", 1);
+    }
     if (hp_dxvk_load_backend(dxvk_req, w64_userdir, dmc5GetVulkanInstanceProcAddr()) != 0) {
         w64_log("[android] FATAL: failed to load any DXVK backend");
         return 1;
