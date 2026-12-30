@@ -3,6 +3,9 @@
  */
 #define _GNU_SOURCE
 #include "w64.h"
+#include <sys/syscall.h>
+#include <sys/uio.h>
+#include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -27,6 +30,28 @@ unsigned long w64_perf_cpu_mask(void);
 static pthread_mutex_t g_log_mu = PTHREAD_MUTEX_INITIALIZER;
 static FILE *g_logf;
 static uint64_t g_log_t0_ns;
+
+/* 1 when `value` differs from the last one seen for `key`: log repeats once, keep changes. */
+int w64_log_changed(const char *key, const char *value)
+{
+    static struct { uint64_t k, v; } tab[1024];
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    uint64_t k = 1469598103934665603ull, v = k;
+    for (; *key; key++) k = (k ^ (uint8_t)*key) * 1099511628211ull;
+    for (; *value; value++) v = (v ^ (uint8_t)*value) * 1099511628211ull;
+    if (!k) k = 1;
+    int changed = 1;
+    pthread_mutex_lock(&mu);
+    for (unsigned i = 0; i < 1024; i++) {
+        unsigned h = (unsigned)(k + i) & 1023;
+        if (tab[h].k && tab[h].k != k) continue;
+        changed = !tab[h].k || tab[h].v != v;
+        tab[h].k = k; tab[h].v = v;
+        break;
+    }
+    pthread_mutex_unlock(&mu);
+    return changed;
+}
 
 void w64_log(const char *fmt, ...)
 {
@@ -860,10 +885,21 @@ static void *watchdog(void *arg)
             if (!c) continue;
             char buf[512];
             size_t o = 0;
+            /* rsp is live state of a running thread: it may be anything. Stay inside the
+             * guest stack, and copy through the kernel so a stale range fails, not faults. */
             uint64_t base = rd64((uint64_t)(uintptr_t)t->teb + TEB_STACK_BASE);
+            uint64_t limit = rd64((uint64_t)(uintptr_t)t->teb + TEB_STACK_LIMIT);
+            uint64_t rsp = c->rsp, stk[256];
+            size_t words = 0;
+            if (rsp >= limit && rsp < base) {
+                size_t len = base - rsp < sizeof stk ? (size_t)(base - rsp) : sizeof stk;
+                struct iovec dst = { stk, len }, src = { (void *)(uintptr_t)rsp, len };
+                ssize_t got = syscall(SYS_process_vm_readv, getpid(), &dst, 1, &src, 1, 0);
+                if (got > 0) words = (size_t)got / 8;
+            }
             int n = 0;
-            for (uint64_t p = c->rsp; p + 8 <= base && n < 8 && p < c->rsp + 0x4000; p += 8) {
-                uint64_t v = rd64(p);
+            for (size_t w = 0; w < words && n < 8; w++) {
+                uint64_t v = stk[w];
                 if (w64_module_by_va(v) && v > w64_module_by_va(v)->base + 0x1000) {
                     o += (size_t)snprintf(buf + o, sizeof buf - o, " %llx", (unsigned long long)v); n++;
                 }
@@ -1105,7 +1141,8 @@ int w64_run_entry(void)
 {
     if (getenv("W64_PROF") && atoi(getenv("W64_PROF")) != 0) { g_w64_prof_enabled = 1; pthread_t th; pthread_create(&th, NULL, profiler, NULL); }
     /* diagnostics only, and opt-in: dumping other threads' live state can itself segfault */
-    if (getenv("W64_WATCH")) { pthread_t th; int s = atoi(getenv("W64_WATCH")); pthread_create(&th, NULL, watchdog, (void *)(intptr_t)(s > 0 ? s : 5)); }
+    { const char *w = getenv("W64_WATCH"); int s = w ? atoi(w) : 0;
+      if (s > 0) { pthread_t th; pthread_create(&th, NULL, watchdog, (void *)(intptr_t)s); } }
     CPU *c = calloc(1, sizeof(CPU));
     w64_thread_attach(c);
     if (w64_module_attach(&g_mods[0])) w64_fatal(c, "module initialisation failed");

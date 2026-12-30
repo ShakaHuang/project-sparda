@@ -860,6 +860,25 @@ if _t.count(_old) != 2:
     sys.exit("prepare_269.py: expected 2 stencil descriptor sites")
 _ctx.write_text(_t.replace(_old, _new))
 
+# 16. Per-feature opt-out of swapchain_maintenance1 (set by vk_driver.cpp behind MaliBridge).
+replace("src/dxvk/dxvk_device_info.cpp",
+        '''          f.extensionSupported->specVersion = std::max(1u, iter->specVersion);
+      }
+    }
+''',
+        '''          f.extensionSupported->specVersion = std::max(1u, iter->specVersion);
+      }
+    }
+
+    const char* noSm1 = std::getenv("HP_NO_SWAPCHAIN_MAINT1");
+    if (noSm1 && std::strcmp(noSm1, "0")) {
+      m_extensionsSupported.extSwapchainMaintenance1.specVersion = 0u;
+      m_extensionsSupported.khrSwapchainMaintenance1.specVersion = 0u;
+      Logger::info("hp: swapchain_maintenance1 disabled");
+    }
+''')
+replace("src/dxvk/dxvk_device_info.cpp", "#include", "#include <cstdlib>\n#include <cstring>\n#include")
+
 # Record SHA256 of prepare_269.py for incremental builds
 sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()+b''.join(x.read_bytes() for x in sorted(pathlib.Path(__file__).resolve().parents[2].glob('patches/dxvk-gplall/*.patch')))).hexdigest()
 (dst / "PREPARE_269_SHA256").write_text(sha + "\n")

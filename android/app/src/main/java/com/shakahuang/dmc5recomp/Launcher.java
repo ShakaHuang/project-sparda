@@ -420,7 +420,6 @@ public class Launcher extends Activity {
     private String defaultPreset() { return "balanced"; }
     private int defaultFps() { return isLowRamDevice() ? 30 : 60; }
     private String defaultRes() {
-        if (isMaliSoc()) return "360";
         if (!isLowRamDevice()) return "720";
         android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(dm);
@@ -757,32 +756,6 @@ public class Launcher extends Activity {
     }
 
 
-    private boolean isMaliSoc() {
-        String soc = "";
-        if (android.os.Build.VERSION.SDK_INT >= 31 && android.os.Build.SOC_MODEL != null)
-            soc = android.os.Build.SOC_MODEL;
-        String hw = android.os.Build.HARDWARE == null ? "" : android.os.Build.HARDWARE;
-        String all = (soc + " " + hw).toLowerCase();
-        return all.startsWith("mt") || all.contains(" mt") || all.contains("tensor") || all.contains("gs1") || all.contains("gs2");
-    }
-
-    private void applyMaliSafeFirstRun() {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (p.contains("mali_safe_v2")) return;
-        p.edit().putBoolean("mali_safe_v2", true).apply();
-        if (!isMaliSoc()) return;
-        p.edit()
-            .putBoolean(PREF_TBDR_SAFE, true)
-            .putString(PREF_DXVK_VER, "1.9.2")
-            .putString(PREF_DXVK_ASYNC, "gpl_async")
-            .putString(PREF_RES, "360")
-            .putString(PREF_PRESET, "low")
-            .putInt(PREF_FPS, 30)
-            .putInt(PREF_FRAME_QUEUE, 2)
-            .putString(PREF_VRAM_MB, "3072")
-            .apply();
-    }
-
     private static native String nativeGpuProbe(String mode, String dir, String lib, String name, String tmp);
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -794,7 +767,6 @@ public class Launcher extends Activity {
         for (File d : allImportDirs(this)) d.mkdirs();
         userDir(this).mkdirs();
         saveDir(this);
-        applyMaliSafeFirstRun();
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -1108,20 +1080,28 @@ public class Launcher extends Activity {
         });
         maliSafeBtn = new Dmc5Ui.Row(this);
         maliSafeBtn.setText("Mali Safe");
-        maliSafeBtn.setOnClickListener(v -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            p.edit()
-                .putBoolean(PREF_TBDR_SAFE, true)
-                .putString(PREF_DXVK_VER, "1.9.2")
-                .putString(PREF_DXVK_ASYNC, "gpl_async")
-                .putString(PREF_RES, "360")
-                .putString(PREF_PRESET, "low")
-                .putInt(PREF_FPS, 30)
-                .putInt(PREF_FRAME_QUEUE, 2)
-                .putString(PREF_VRAM_MB, "3072")
-                .apply();
-            updateSettingButtons();
-        });
+        maliSafeBtn.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+            .setTitle("Terapkan preset Mali Safe? / Apply Mali Safe preset?")
+            .setMessage("Setting berikut akan diganti / These settings will be replaced:\n\n"
+                + "DXVK: 1.9.2\nDXVK async: gpl_async\nResolution: 360p\nPreset: low\n"
+                + "FPS cap: 30\nFrame queue: 2\nVRAM: 3072 MB\nTBDR safe: on\n\n"
+                + "Kualitas gambar turun. Belum terbukti menghilangkan semua force close.\n"
+                + "Image quality drops. Not proven to stop every crash.")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (dlg, which) -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(PREF_TBDR_SAFE, true)
+                    .putString(PREF_DXVK_VER, "1.9.2")
+                    .putString(PREF_DXVK_ASYNC, "gpl_async")
+                    .putString(PREF_RES, "360")
+                    .putString(PREF_PRESET, "low")
+                    .putInt(PREF_FPS, 30)
+                    .putInt(PREF_FRAME_QUEUE, 2)
+                    .putString(PREF_VRAM_MB, "3072")
+                    .apply();
+                updateSettingButtons();
+            })
+            .show());
         settingsRow6.addView(frameQueueBtn, wp);
         settingsRow6.addView(tbdrSafeBtn, wp);
         settingsRow6.addView(maliSafeBtn, wp);

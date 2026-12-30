@@ -293,8 +293,12 @@ static uint64_t open_file(const char *path, uint32_t access, uint32_t disp, uint
     if (of & O_CREAT) mkdirs_for(path);
     int fd = open(path, of | O_CLOEXEC, 0666);
     size_t plen = strlen(path);
-    if (plen > 4 && !strcasecmp(path + plen - 4, ".pak"))
-        w64_log("[pak] %s -> %s", path, fd < 0 ? "NOT FOUND" : "open");
+    if (plen > 4 && !strcasecmp(path + plen - 4, ".pak")) {
+        int err = errno;                /* logging must not change the open() result */
+        const char *st = fd < 0 ? "NOT FOUND" : "open";
+        if (w64_log_changed(path, st)) w64_log("[pak] %s -> %s", path, st);
+        errno = err;
+    }
     if (fd < 0 && (of & O_ACCMODE) == O_RDWR && errno == EACCES) fd = open(path, (of & ~O_ACCMODE) | O_RDONLY | O_CLOEXEC, 0666);
     if (fd < 0) { w64_set_last_error(errno_to_win(errno)); return INVALID_HANDLE; }
     fobj_t *o = calloc(1, sizeof *o); o->fd = fd; snprintf(o->path, sizeof o->path, "%s", path);

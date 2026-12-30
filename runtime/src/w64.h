@@ -175,6 +175,7 @@ int    utf8_to_w16(const char *s, uint16_t *out, int cap);    /* returns units w
 uint16_t *utf8_to_w16_dup(const char *s);
 
 /* ---- paths ---- */
+int w64_log_changed(const char *key, const char *value);
 void w64_perf_apply(uint8_t *img, size_t size, const char *gamedir);
 extern char w64_gamedir[1024];       /* host directory holding resources.gpak */
 extern char w64_userdir[1024];       /* host directory for saves/config (C:\ maps here) */

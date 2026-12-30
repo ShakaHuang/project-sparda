@@ -151,11 +151,8 @@ static VkInstance g_bcn_instance = VK_NULL_HANDLE;
 static VkResult VKAPI_CALL sysCreateDeviceNext(VkPhysicalDevice pd, const VkDeviceCreateInfo* ci,
                                                const VkAllocationCallbacks* a, VkDevice* out) {
     auto real = reinterpret_cast<PFN_vkCreateDevice>(g_sys_gipa(g_bcn_instance, "vkCreateDevice"));
-    fprintf(stderr, "[bcn] next vkCreateDevice real=%p exts=%u\n", (void*)real, ci ? ci->enabledExtensionCount : 0);
-    if (ci) for (uint32_t i = 0; i < ci->enabledExtensionCount; i++)
-        fprintf(stderr, "[bcn]   ext %s\n", ci->ppEnabledExtensionNames[i]);
     VkResult r = real ? real(pd, ci, a, out) : VK_ERROR_INITIALIZATION_FAILED;
-    fprintf(stderr, "[bcn] next vkCreateDevice -> %d dev=%p\n", r, out ? (void*)*out : nullptr);
+    if (r != VK_SUCCESS) fprintf(stderr, "[bcn] next vkCreateDevice -> %d\n", r);
     return r;
 }
 static VkResult VKAPI_CALL sysCreateInstanceNext(const VkInstanceCreateInfo* ci,
@@ -173,7 +170,6 @@ static PFN_vkVoidFunction VKAPI_CALL sysGipaNext(VkInstance inst, const char* na
         return reinterpret_cast<PFN_vkVoidFunction>(sysCreateDeviceNext);
     if (inst == VK_NULL_HANDLE) inst = g_bcn_instance;
     auto f = g_sys_gipa(inst, name);
-    fprintf(stderr, "[bcn] nextGipa(%s, inst=%p) -> %p\n", name, (void*)inst, (void*)f);
     return f;
 }
 
@@ -181,7 +177,6 @@ static PFN_vkVoidFunction VKAPI_CALL sysGdpa(VkDevice dev, const char* name) {
     if (!g_sys_gdpa && g_sys_gipa)
         g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(g_bcn_instance, "vkGetDeviceProcAddr"));
     auto f = g_sys_gdpa ? g_sys_gdpa(dev, name) : nullptr;
-    fprintf(stderr, "[bcn] nextGdpa(%s) gdpa=%p -> %p\n", name, (void*)g_sys_gdpa, (void*)f);
     return f;
 }
 
@@ -200,6 +195,9 @@ static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, con
     void* lib = (pick && std::strcmp(pick, "bcn") == 0) ? nullptr
         : dlopen("libVkLayer_malibridge_compat.so", RTLD_NOW | RTLD_LOCAL);
     g_layer_is_malibridge = lib != nullptr;
+    /* MaliBridge (pinned rev) cannot copy the swapchain_maintenance1 feature struct and cuts
+     * the device pNext chain there. Keep DXVK 2.x from adding it. HP_NO_SWAPCHAIN_MAINT1=0 opts out. */
+    if (g_layer_is_malibridge) setenv("HP_NO_SWAPCHAIN_MAINT1", "1", 0);
     if (!lib) lib = dlopen("libVkLayer_bcn.so", RTLD_NOW | RTLD_LOCAL);
     __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[vk] Mali layer: %s", g_layer_is_malibridge ? "MaliBridge" : "BCn");
     fprintf(stderr, "[vk] Mali layer: %s\n", g_layer_is_malibridge ? "MaliBridge" : "BCn");

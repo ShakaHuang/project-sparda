@@ -1588,13 +1588,12 @@ static void k32_GetPrivateProfileStringW_(CPU *c)
         pthread_mutex_lock(&g_ini_mu);
         int ok = ini_lookup(path, sec8, key8, val, sizeof val);
         pthread_mutex_unlock(&g_ini_mu);
-        if (strcmp(key8, "OptionRenderReset") == 0) {
-            static int traced;
-            if (traced++ < 1) w64_log_callers(c, "Get-OptionRenderReset");
-        }
         if (getenv("W64_INI_LOG")) {
             char *def8 = wdef ? w16_to_utf8(wdef, -1) : NULL;
-            w64_log("[ini] Get [%s] %s = %s (file=%s, def=%s)", sec8, key8, ok ? val : "(default)", f8, def8 ? def8 : "");
+            char id[768];
+            snprintf(id, sizeof id, "get|%s|%s|%s", f8, sec8, key8);
+            if (w64_log_changed(id, ok ? val : "(default)"))
+                w64_log("[ini] Get [%s] %s = %s (file=%s, def=%s)", sec8, key8, ok ? val : "(default)", f8, def8 ? def8 : "");
             free(def8);
         }
         free(sec8); free(key8); free(f8);
@@ -1664,13 +1663,11 @@ static void k32_WritePrivateProfileStringW_(CPU *c)
         }
     }
 
-    if (key8 && strcmp(key8, "RenderingMethod") == 0) {
-        static int traced;
-        if (traced++ < 1) w64_log_callers(c, "Write-RenderingMethod");
-    }
-
     if (getenv("W64_INI_LOG")) {
-        w64_log("[ini] Write [%s] %s = %s (file=%s -> %s)", sec8, key8 ? key8 : "(del-sec)", val8 ? val8 : "(del-key)", f8, wpath);
+        char id[768];
+        snprintf(id, sizeof id, "set|%s|%s|%s", f8, sec8, key8 ? key8 : "(del-sec)");
+        if (w64_log_changed(id, val8 ? val8 : "(del-key)"))
+            w64_log("[ini] Write [%s] %s = %s (file=%s -> %s)", sec8, key8 ? key8 : "(del-sec)", val8 ? val8 : "(del-key)", f8, wpath);
     }
 
     pthread_mutex_lock(&g_ini_mu);
