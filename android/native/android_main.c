@@ -946,6 +946,10 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     { extern int g_eh_trace; if (getenv("W64_EH_TRACE")) g_eh_trace = 1; }
     if (chdir(w64_gamedir)) {}
 
+    /* DMC5 needs ~2 GB of video memory; smaller launcher budgets only destabilize it. */
+    { const char *v = getenv("W64_VRAM_MB");
+      if (v && *v && atoi(v) > 0 && atoi(v) < 2048) setenv("W64_VRAM_MB", "2048", 1); }
+
     /* Load selected Vulkan driver (Auto Adreno-6xx Turnip / System / Custom user .zip/.so) BEFORE DXVK init. */
     const char *vk_tmp = getenv("DMC5_VK_TEMP_DIR");
     dmc5LoadCustomVulkanDriver(vk_tmp ? vk_tmp : w64_userdir);
@@ -954,7 +958,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     const char *dxvk_req = getenv("DMC5_DXVK_BACKEND");
     /* Stock Mali (the BCn-layer case) has no nullDescriptor: DXVK 2.x segfaults inside
      * libGLES_mali there. 1.9.2 binds its own dummy resources and never needs it. */
-    if (strstr(dmc5GetVulkanDriverSummary(), "+ BCn layer")) {
+    if (strstr(dmc5GetVulkanDriverSummary(), "+ Mali layer")) {
         w64_log("[android] stock Mali: using DXVK 1.9.2 (launcher asked for %s)", dxvk_req ? dxvk_req : "default");
         dxvk_req = "192";
         setenv("DMC5_DXVK_BACKEND", "192", 1);

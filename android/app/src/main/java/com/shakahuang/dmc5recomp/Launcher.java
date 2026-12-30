@@ -420,6 +420,7 @@ public class Launcher extends Activity {
     private String defaultPreset() { return "balanced"; }
     private int defaultFps() { return isLowRamDevice() ? 30 : 60; }
     private String defaultRes() {
+        if (isMaliSoc()) return "360";
         if (!isLowRamDevice()) return "720";
         android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(dm);
@@ -767,15 +768,15 @@ public class Launcher extends Activity {
 
     private void applyMaliSafeFirstRun() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (p.contains("mali_safe_applied")) return;
-        p.edit().putBoolean("mali_safe_applied", true).apply();
+        if (p.contains("mali_safe_v2")) return;
+        p.edit().putBoolean("mali_safe_v2", true).apply();
         if (!isMaliSoc()) return;
         p.edit()
             .putBoolean(PREF_TBDR_SAFE, true)
-            .putString(PREF_DXVK_VER, "2.6.9")
+            .putString(PREF_DXVK_VER, "1.9.2")
             .putString(PREF_DXVK_ASYNC, "gpl_async")
-            .putString(PREF_RES, "720")
-            .putString(PREF_PRESET, "balanced")
+            .putString(PREF_RES, "360")
+            .putString(PREF_PRESET, "low")
             .putInt(PREF_FPS, 30)
             .putInt(PREF_FRAME_QUEUE, 2)
             .putString(PREF_VRAM_MB, "3072")
@@ -1111,10 +1112,10 @@ public class Launcher extends Activity {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             p.edit()
                 .putBoolean(PREF_TBDR_SAFE, true)
-                .putString(PREF_DXVK_VER, "2.6.9")
+                .putString(PREF_DXVK_VER, "1.9.2")
                 .putString(PREF_DXVK_ASYNC, "gpl_async")
-                .putString(PREF_RES, "720")
-                .putString(PREF_PRESET, "balanced")
+                .putString(PREF_RES, "360")
+                .putString(PREF_PRESET, "low")
                 .putInt(PREF_FPS, 30)
                 .putInt(PREF_FRAME_QUEUE, 2)
                 .putString(PREF_VRAM_MB, "3072")

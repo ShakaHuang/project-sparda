@@ -30,20 +30,11 @@ final class RenderRes {
         res = normalize(res);
         int[] view = viewSize(aspect, pw, ph);
         if ("native".equals(res)) return view;
-        int maxW = "360".equals(res) ? 640 : "450".equals(res) ? 800
-            : "540".equals(res) ? 960 : "900".equals(res) ? 1600
-            : "1080".equals(res) ? 1920 : 1280;
-        if ("4_3".equals(aspect))
-            maxW = "360".equals(res) ? 480 : "450".equals(res) ? 600
-                : "540".equals(res) ? 800 : "900".equals(res) ? 1200
-                : "1080".equals(res) ? 1440 : 960;
-        int sw = Math.max(480, (Math.min(view[0], maxW) / 4) * 4);
-        int sh;
-        if ("16_9".equals(aspect)) sh = sw * 9 / 16;
-        else if ("16_10".equals(aspect)) sh = sw * 10 / 16;
-        else if ("4_3".equals(aspect)) sh = sw * 3 / 4;
-        else sh = Math.max(360,
-            Math.round((float) sw * view[1] / view[0] / 4f) * 4);
+        /* "720p" means 720 lines; the width follows the chosen aspect. */
+        int sh = Math.min(Integer.parseInt(res), view[1] > 0 ? view[1] : 1080);
+        float ratio = "16_9".equals(aspect) ? 16f / 9f : "16_10".equals(aspect) ? 1.6f
+                : "4_3".equals(aspect) ? 4f / 3f : (float) view[0] / view[1];
+        int sw = Math.max(480, Math.round(sh * ratio / 4f) * 4);
         return new int[]{sw, sh};
     }
     static String label(String res, String aspect, int pw, int ph) {
