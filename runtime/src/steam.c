@@ -212,6 +212,27 @@ static int g_nseen;
 
 static void make_iface(CPU *c, const char *ver);
 
+/* DLC ids the user owns, comma separated: W64_DLC_IDS=1432640,941961 */
+static int dlc_ids(uint32_t *out, int max)
+{
+    static uint32_t ids[64];
+    static int n = -1;
+    if (n < 0) {
+        n = 0;
+        const char *s = getenv("W64_DLC_IDS");
+        if (!s || !*s) s = "1432640,1432641,1432642,1432643,941957,941958,941959,941960,941961,941962,941963,941964,941965,940500,940501,945600";
+        if (s) {
+            char buf[1024], *save = NULL;
+            snprintf(buf, sizeof buf, "%s", s);
+            for (char *t = strtok_r(buf, ", ", &save); t && n < 64; t = strtok_r(NULL, ", ", &save))
+                ids[n++] = (uint32_t)strtoul(t, NULL, 10);
+        }
+        w64_log("[dlc] enumerating %d dlc id(s) from W64_DLC_IDS", n);
+    }
+    if (out) for (int i = 0; i < n && i < max; i++) out[i] = ids[i];
+    return n;
+}
+
 static void method(CPU *c)
 {
     const char *n = w64_current_hostfn();
@@ -266,7 +287,18 @@ static void method(CPU *c)
         }
         else if (k == 21) r = (uintptr_t)"english";
     } else if (!strncmp(ifn, "STEAMAPPS_INTERFACE_VERSION", 27) || !strncmp(ifn, "SteamApps", 9)) {
-        if (k == 0 || k == 6 || k == 7) r = 1;                /* BIsSubscribed, BIsSubscribedApp, BIsDlcInstalled */
+        if (k == 0 || k == 6 || k == 7) r = 1;
+        else if (k == 10) r = (uint64_t)dlc_ids(NULL, 0);
+        else if (k == 11) {
+            uint32_t ids[64];
+            int cnt = dlc_ids(ids, 64), i = AI(1);
+            if (i >= 0 && i < cnt) {
+                if (A(2)) wr32(A(2), ids[i]);
+                if (A(3)) wr8(A(3), 1);
+                if (A(4) && AI(5) > 0) snprintf(AP(4), (size_t)AI(5), "DLC %u", ids[i]);
+                r = 1;
+            }
+        }                /* BIsSubscribed, BIsSubscribedApp, BIsDlcInstalled */
         else if (k == 4) r = (uintptr_t)"english";
         else if (k == 5) r = (uintptr_t)"english";
         else if (k == 15) r = 0;
