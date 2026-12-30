@@ -148,7 +148,7 @@ final class GameImporter {
             for (Doc d : files) {
                 total += d.size;
                 File f = new File(dest, d.rel);
-                if (!(f.isFile() && f.length() == d.size)) need += d.size;
+                if (!keep(f, d.size)) need += d.size;
             }
             if (need > freeBytes(dest) - (500L << 20))
                 return new Result(false, ctx.getString(R.string.imp_low_space, need / 1e9, freeBytes(dest) / 1e9));
@@ -156,7 +156,7 @@ final class GameImporter {
             for (Doc d : files) {
                 if (cancelled) return new Result(false, ctx.getString(R.string.imp_cancelled));
                 File out = new File(dest, d.rel);
-                if (out.isFile() && out.length() == d.size) { done += d.size; tick(d.rel); }
+                if (keep(out, d.size)) { done += d.size; tick(d.rel); }
                 else try (InputStream in = cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, d.id))) {
                     copy(in, out, d.rel);
                 }
@@ -347,7 +347,7 @@ final class GameImporter {
             for (ZEntry e : filtered) {
                 total += e.size;
                 File f = new File(dest, e.name);
-                if (!(f.isFile() && f.length() == e.size)) need += e.size;
+                if (!keep(f, e.size)) need += e.size;
             }
             if (need > freeBytes(dest) - (500L << 20))
                 return new Result(false, ctx.getString(R.string.imp_low_space_extract, need / 1e9, freeBytes(dest) / 1e9));
@@ -356,7 +356,7 @@ final class GameImporter {
                 if (cancelled) return new Result(false, ctx.getString(R.string.imp_extract_cancelled));
                 String rel = e.name;
                 File out = new File(dest, rel);
-                if (out.isFile() && out.length() == e.size) { done += e.size; tick(rel); }
+                if (keep(out, e.size)) { done += e.size; tick(rel); }
                 else try (InputStream in = openEntryStream(ch, e)) { copy(in, out, rel); }
             }
         } catch (Exception e) {
@@ -365,6 +365,11 @@ final class GameImporter {
         if (!installed(dest)) return new Result(false, ctx.getString(R.string.imp_pack_incomplete));
         if (afterwards != null) try { afterwards.run(); } catch (RuntimeException ignored) { }
         return new Result(true, ctx.getString(R.string.imp_pack_done, total / 1e9));
+    }
+
+    /** Only large files are reused on re-import; smaller ones (exe included) are always recopied. */
+    private static boolean keep(File f, long size) {
+        return size > (256L << 20) && f.isFile() && f.length() == size;
     }
 
     private static int order(String rel) {

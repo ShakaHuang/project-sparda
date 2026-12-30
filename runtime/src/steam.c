@@ -424,6 +424,17 @@ static void method(CPU *c)
             r = 1;
         }
     }
+    if ((k == 6 || k == 7) && (!strncmp(ifn, "STEAMAPPS_INTERFACE_VERSION", 27) || !strncmp(ifn, "SteamApps", 9)))
+    {
+        static uint32_t seen[64];               /* log each id once; a race only duplicates a line */
+        static int nseen;
+        int old = 0;
+        for (int i = 0; i < nseen; i++) if (seen[i] == AU(1)) old = 1;
+        if (!old && nseen < 64) {
+            seen[nseen++] = AU(1);
+            w64_log("[dlc] %s(appid=%u)", k == 7 ? "BIsDlcInstalled" : "BIsSubscribedApp", AU(1));
+        }
+    }
     if (sret) { wr64(c->rdx, steamid); r = c->rdx; }
     if (!dup) w64_log("[steam] %s -> %#llx%s", n, (unsigned long long)r, sret ? " (CSteamID)" : "");
     RET(r);

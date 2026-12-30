@@ -511,6 +511,8 @@ int w64_jit_setup(const char *userdir)
     snprintf(cdir, sizeof cdir, "%s/jit_cache", userdir && *userdir ? userdir : ".");
     mkdir(cdir, 0777);
     w64_jit_set_eh_hook((void *)(uintptr_t)w64_jit_eh_call);
+    /* before the JIT hashes and translates the image */
+    w64_perf_apply((uint8_t *)(uintptr_t)g_mods[0].base, (size_t)g_mods[0].size, w64_gamedir);
     if (w64_jit_init(g_mods[0].base, (const uint8_t *)(uintptr_t)g_mods[0].base,
                      (size_t)g_mods[0].size, cdir) != 0) {
         w64_log("[jit] w64_jit_init failed");
