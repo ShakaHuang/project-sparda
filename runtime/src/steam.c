@@ -268,8 +268,15 @@ static void method(CPU *c)
         else if (k == 18) r = 0;
         else if (k == 23 || k == 24) r = 1;
     } else if (!strncmp(ifn, "SteamFriends", 12)) {
+        /* const char* methods must never return NULL: real Steam gives "" or "[unknown]".
+         * DMC5 calls RequestUserInformation (#37, false = data ready), then reads the name (#7)
+         * and runs strlen-style code on it, so NULL faults at guest 0x14252ddc0. */
         if (k == 0) r = (uintptr_t)"Player";
         else if (k == 2) r = 1;
+        else if (k == 7) /* GetFriendPersonaName(CSteamID) */
+            r = (uintptr_t)(A(1) == steamid ? "Player" : "[unknown]");
+        else if (k == 9 || k == 14 || k == 20 || k == 21) /* name history, group name, clan name/tag */
+            r = (uintptr_t)"";
     } else if (!strncmp(ifn, "SteamUtils", 10)) {
         if (k == 2) r = 1;
         else if (k == 3) r = (uint64_t)time(NULL);
@@ -286,6 +293,8 @@ static void method(CPU *c)
             r = (A(2) && apicall_fill_result(A(1), AP(2), AU(3))) ? 1 : 0;
         }
         else if (k == 21) r = (uintptr_t)"english";
+    } else if (!strncmp(ifn, "STEAMUSERSTATS_INTERFACE_VERSION", 32) || !strncmp(ifn, "SteamUserStats", 14)) {
+        if (k == 12) r = (uintptr_t)""; /* GetAchievementDisplayAttribute: const char* */
     } else if (!strncmp(ifn, "STEAMAPPS_INTERFACE_VERSION", 27) || !strncmp(ifn, "SteamApps", 9)) {
         if (k == 0 || k == 6 || k == 7) r = 1;
         else if (k == 10) r = (uint64_t)dlc_ids(NULL, 0);
@@ -429,6 +438,7 @@ static void method(CPU *c)
             r = (uint64_t)cnt;
         } else if (k == 19) { /* GetFileNameAndSize(iFile, pnFileSizeInBytes) */
             static char s_fname[256];
+            r = (uintptr_t)""; /* out of range: empty name, never NULL */
             int want = AI(1), idx = 0;
             char dirp[1100];
             steam_save_dir(dirp, sizeof dirp);
