@@ -53,11 +53,11 @@ jobs:
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/huang.keystore"
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/.huang.keystore"
 
       - name: Build clean-room Lazy JIT APK
         env:
-          DMC5_KEYSTORE: ${{ runner.temp }}/huang.keystore
+          DMC5_KEYSTORE: /w/.huang.keystore
           DMC5_KEYSTORE_PASSWORD: ${{ secrets.DMC5_KEYSTORE_PASSWORD }}
           DMC5_KEY_ALIAS: release
           DMC5_KEY_PASSWORD: ${{ secrets.DMC5_KEY_PASSWORD }}
