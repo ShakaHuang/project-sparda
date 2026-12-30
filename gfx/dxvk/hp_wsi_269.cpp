@@ -1,4 +1,6 @@
 // hp_wsi_269.cpp - Android ANativeWindow WsiDriver for DXVK 2.6.9 (Digger1955/dxvk-gplall).
+#include <cstdio>
+#include <cstdlib>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -57,11 +59,23 @@ void hp_wsi_get_screen(uint32_t* w, uint32_t* h) {
     if (h) *h = g_screen_h;
 }
 #ifdef __ANDROID__
+// Present-time upscale: the game renders at w x h, the surface buffers stay at the output
+// size, and the swapchain blit (SGSR) does the scaling. Same rule as hp_wsi.cpp.
+static int set_geometry(ANativeWindow* win, uint32_t w, uint32_t h) {
+    const char* e = getenv("HP_PRESENT_FSR");
+    const char* o = getenv("W64_OUTPUT_SIZE");
+    int ow = 0, oh = 0;
+    if (e && e[0] == '1' && o && sscanf(o, "%dx%d", &ow, &oh) == 2 && ow > 0 && oh > 0
+        && ((uint32_t)ow > w || (uint32_t)oh > h)) { w = (uint32_t)ow; h = (uint32_t)oh; }
+    return ANativeWindow_setBuffersGeometry(win, (int32_t)w, (int32_t)h, 0);
+}
+#endif
+#ifdef __ANDROID__
 int hp_wsi_has_window(void) { std::lock_guard<std::mutex> l(g_mu); return g_window != nullptr; }
 void hp_wsi_set_screen(uint32_t w, uint32_t h) {
     std::lock_guard<std::mutex> l(g_mu);
     g_screen_w = w; g_screen_h = h; g_screen_fixed = true;
-    if (g_window) ANativeWindow_setBuffersGeometry(g_window, (int32_t)w, (int32_t)h, 0);
+    if (g_window) set_geometry(g_window, w, h);
 }
 void hp_wsi_set_hz(uint32_t hz) {
     std::lock_guard<std::mutex> l(g_mu);
@@ -73,7 +87,7 @@ void* hp_wsi_set_window(ANativeWindow* window) {
         if (window == g_window) return g_handle;
         if (window) {
             ANativeWindow_acquire(window);
-            if (g_screen_fixed) ANativeWindow_setBuffersGeometry(window, (int32_t)g_screen_w, (int32_t)g_screen_h, 0);
+            if (g_screen_fixed) set_geometry(window, g_screen_w, g_screen_h);
             else { g_screen_w = (uint32_t)ANativeWindow_getWidth(window); g_screen_h = (uint32_t)ANativeWindow_getHeight(window); }
         }
         if (g_window) ANativeWindow_release(g_window);
@@ -175,7 +189,7 @@ public:
     void resizeWindow(HWND window, DxvkWindowState*, uint32_t w, uint32_t h) override {
         std::lock_guard<std::mutex> l(g_mu);
 #ifdef __ANDROID__
-        if (g_window && window && ANativeWindow_setBuffersGeometry(g_window, (int32_t)w, (int32_t)h, 0) == 0) {
+        if (g_window && window && set_geometry(g_window, w, h) == 0) {
             g_buf_w = w; g_buf_h = h;
         }
 #else

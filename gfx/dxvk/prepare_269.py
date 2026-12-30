@@ -37,6 +37,26 @@ gen.mkdir(exist_ok=True)
     '#define DXVK_COMPILER "clang"\n#define DXVK_COMPILER_VERSION "ndk"\n'
 )
 
+# ---- SGSR1 upscale in the present blit (HP_SGSR=1) ----------------------------------------------
+_sgsr = (pathlib.Path(__file__).resolve().parent / "sgsr1.glsl").read_text()
+_f = "src/dxvk/shaders/dxvk_present_frag_blit.frag"
+replace(_f, "void main() {", "layout(constant_id = 8) const bool c_sgsr = false;\n" + _sgsr + "\nvoid main() {")
+replace(_f, "  o_color = composite_image(o_color);",
+        "  if (c_sgsr && all(lessThan(delta, vec2(1.0f))))\n"
+        "    o_color = input_to_sc_rgb(vec4(sgsr1(coord, src_offset, src_offset + src_extent - 1), 1.0f));\n\n"
+        "  o_color = composite_image(o_color);")
+_h = "src/dxvk/dxvk_swapchain_blitter.h"
+replace(_h, "      VkBool32 compositeCursor;\n    };", "      VkBool32 compositeCursor;\n      VkBool32 sgsr;\n    };")
+_c = "src/dxvk/dxvk_swapchain_blitter.cpp"
+replace(_c, "std::array<VkSpecializationMapEntry, 8> specMap", "std::array<VkSpecializationMapEntry, 9> specMap")
+replace(_c, "      { 7, offsetof(SpecConstants, compositeCursor),sizeof(VkBool32) },\n",
+        "      { 7, offsetof(SpecConstants, compositeCursor),sizeof(VkBool32) },\n"
+        "      { 8, offsetof(SpecConstants, sgsr),           sizeof(VkBool32) },\n")
+replace(_c, "    specConstants.compositeHud = key.compositeHud;\n",
+        "    specConstants.compositeHud = key.compositeHud;\n"
+        "    const char* sgsrEnv = std::getenv(\"HP_SGSR\");\n"
+        "    specConstants.sgsr = sgsrEnv && sgsrEnv[0] == '1';\n")
+
 # 2. Compile built-in GLSL shaders (Vulkan 1.3) to C header arrays
 shader_dirs = ("src/dxvk/shaders", "src/dxvk/hud/shaders", "src/d3d11/shaders")
 n_sh = 0

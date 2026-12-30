@@ -791,7 +791,8 @@ extern "C" int32_t hp_native_present(int kind, void* self, uint64_t fn, uint32_t
             float pr = (float)(pt1 - pt0) / 1000.0f;
             int bi = dt < 20 ? 0 : dt < 30 ? 1 : dt < 45 ? 2 : dt < 80 ? 3 : dt < 150 ? 4 : 5;
             bkt[bi]++;
-            if (dt >= 55.0f) {
+            static const bool spikes = getenv("W64_VERBOSE") != nullptr;
+            if (dt >= 55.0f && spikes) {
                 static int spk = 0;
                 if (spk++ < 200)
                     w64_log("[spike] f%lu dt=%.1fms pres=%.1fms sync=%u | gp=%u(%.1fms) cp=%u(%.1fms) susp=%u(%.1fms)",

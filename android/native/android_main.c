@@ -1038,7 +1038,6 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     char scr[32];
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
-    setenv("W64_INI_LOG", "1", 0);   /* diagnostic: log every ini key the game reads */
     seed_dmc5_config(w64_userdir, iw, ih, fps_cap, preset);
 
     /* Load initial rumble mode and mouse sensitivity from launcher env vars. */

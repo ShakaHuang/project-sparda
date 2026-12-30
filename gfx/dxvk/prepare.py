@@ -925,6 +925,22 @@ for _pf in (
             "  o_color.a = 1.0f;\n"
             "}")
 
+# ---- SGSR1 upscale in the present blit (HP_SGSR=1) ----------------------------------------------
+_sd = args.output / "src/dxvk/shaders"
+_blit = (_sd / "dxvk_present_frag_blit.frag").read_text()
+_sgsr = (pathlib.Path(__file__).resolve().parent / "sgsr1.glsl").read_text()
+_blit = _blit.replace("void main() {", _sgsr + "\nvoid main() {", 1)
+_old = "o_color = textureLod(s_image, coord, 0.0f);"
+assert _old in _blit
+_blit = _blit.replace(_old, "o_color = vec4(sgsr1(coord, src_offset, src_offset + ivec2(src_extent) - 1), 1.0f);", 1)
+(_sd / "dxvk_present_frag_sgsr.frag").write_text(_blit)
+replace("src/dxvk/dxvk_swapchain_blitter.cpp", "#include <dxvk_present_frag_blit.h>\n",
+        "#include <dxvk_present_frag_blit.h>\n#include <dxvk_present_frag_sgsr.h>\n#include <cstdlib>\n")
+replace("src/dxvk/dxvk_swapchain_blitter.cpp", "const SpirvCodeBuffer fsCodeBlit(dxvk_present_frag_blit);",
+        "const char* sgsrEnv = std::getenv(\"HP_SGSR\");\n"
+        "    const SpirvCodeBuffer fsCodeBlit = sgsrEnv && sgsrEnv[0] == '1'\n"
+        "      ? SpirvCodeBuffer(dxvk_present_frag_sgsr) : SpirvCodeBuffer(dxvk_present_frag_blit);")
+
 # ---- Qualcomm Adreno proprietary driver: guard mega compute uber-shaders -----------------------
 # Adreno 830 proprietary compiler (E031.47.18.49 / driver 0800.72) hangs the GPU watchdog
 # (Adreno-GSL log_gpu_snapshot -> VK_ERROR_DEVICE_LOST) on >200 KB single-workgroup compute

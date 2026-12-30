@@ -621,9 +621,7 @@ static void EnumDisplayMonitors_(CPU *c)
 }
 /* DEVMODEW: dmSize 68, dmFields 72, dmBitsPerPel 168, dmPelsWidth 172, dmPelsHeight 176, dmDisplayFrequency 184 (220 bytes)
  * DEVMODEA: dmSize 36, dmFields 40, dmBitsPerPel 104, dmPelsWidth 108, dmPelsHeight 112, dmDisplayFrequency 120 (156 bytes) */
-/* Display modes: the standard desktop modes that fit, then the screen itself (the render surface
- * on Android). A single 16:10 mode made House Party's own resolution list come out empty, and the
- * game then asked for 1x1. Shared with DXGI (gfx/dxvk/hp_wsi.cpp, w64_user32_mode). */
+/* Display modes, shared with DXGI (gfx/dxvk/hp_wsi.cpp). Only the count of this table is used. */
 static const uint16_t g_modes[][2] = {
     { 480, 360 }, { 600, 450 }, { 640, 360 }, { 640, 400 }, { 800, 360 }, { 800, 450 }, { 800, 500 },
     { 800, 600 }, { 960, 432 }, { 960, 540 }, { 960, 600 }, { 960, 720 }, { 1024, 768 }, { 1200, 900 },
@@ -633,14 +631,12 @@ static const uint16_t g_modes[][2] = {
 int w64_user32_mode(int i, int *w, int *h)
 {
     screen_init();
-    int n = 0, have_screen = 0;
-    for (size_t k = 0; k < sizeof g_modes / sizeof *g_modes; k++) {
-        if (g_modes[k][0] > (g_sw > 1920 ? g_sw : 1920) || g_modes[k][1] > (g_sh > 1200 ? g_sh : 1200)) continue;
-        if (g_modes[k][0] == g_sw && g_modes[k][1] == g_sh) have_screen = 1;
-        if (n++ == i) { *w = g_modes[k][0]; *h = g_modes[k][1]; return 1; }
-    }
-    if (!have_screen && n == i) { *w = g_sw; *h = g_sh; return 1; }
-    return 0;
+    /* DMC5 keeps a display-mode INDEX in its save and applies it after boot, over
+     * dmc5config.ini. Every index keeps existing, and every one is the launcher's size,
+     * so an old saved index cannot change the resolution. */
+    if (i < 0 || i >= (int)(sizeof g_modes / sizeof *g_modes)) return 0;
+    *w = g_sw; *h = g_sh;
+    return 1;
 }
 static void fill_devmode(uint64_t d, int wide, int w, int h)
 {

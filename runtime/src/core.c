@@ -120,6 +120,15 @@ void w64_backtrace(CPU *c)
             (unsigned long long)c->rip, (unsigned long long)c->rsp, (unsigned long long)c->rax,
             (unsigned long long)c->rcx, (unsigned long long)c->rdx, (unsigned long long)c->r8,
             (unsigned long long)c->r9);
+    w64_module_t *cm = w64_module_by_va(c->rip);
+    if (cm && c->rip > cm->base + 0x1000) {
+        const uint8_t *q = (const uint8_t *)(uintptr_t)c->rip - 128;
+        char hex[2 * 192 + 1];
+        for (int i = 0; i < 192; i++) snprintf(hex + 2 * i, 3, "%02x", q[i]);
+        w64_log("[crash-code] rip-128 %s", hex);
+        w64_log("[crash-regs] rbx %#llx rsi %#llx rdi %#llx rbp %#llx", (unsigned long long)c->rbx,
+                (unsigned long long)c->rsi, (unsigned long long)c->rdi, (unsigned long long)c->rbp);
+    }
     uint64_t base = w64_teb ? rd64((uint64_t)(uintptr_t)w64_teb + TEB_STACK_BASE) : 0;
     int n = 0;
     for (uint64_t p = c->rsp; p + 8 <= base && n < 24 && p < c->rsp + 0x8000; p += 8) {

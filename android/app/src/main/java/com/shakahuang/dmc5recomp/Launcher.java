@@ -467,7 +467,7 @@ public class Launcher extends Activity {
         hudBtn.setText(getString(R.string.setting_fps_hud, getString(hud ? R.string.opt_on : R.string.opt_off)));
         boolean turbo = p.getBoolean(PREF_ADRENO_TURBO, false);
         turboBtn.setText(getString(R.string.setting_turbo, getString(turbo ? R.string.opt_on : R.string.opt_off)));
-        boolean perf = p.getBoolean(PREF_PERF_LOG, true);
+        boolean perf = p.getBoolean(PREF_PERF_LOG, false);
         perfLogBtn.setText(getString(R.string.setting_perf_log, getString(perf ? R.string.opt_on : R.string.opt_off)));
 
         String cpus = p.getString(PREF_CPU_CORES, "auto");
@@ -609,7 +609,7 @@ public class Launcher extends Activity {
           .append(" touch=").append(p.getString(PREF_TOUCH, "auto"))
           .append(" hud=").append(p.getBoolean(PREF_FPS_HUD, false))
           .append(" turbo=").append(p.getBoolean(PREF_ADRENO_TURBO, false))
-          .append(" perf=").append(p.getBoolean(PREF_PERF_LOG, true))
+          .append(" perf=").append(p.getBoolean(PREF_PERF_LOG, false))
           .append(" cpu=").append(p.getString(PREF_CPU_CORES, "auto"))
           .append(" shaders=").append(p.getString(PREF_SHADER_THREADS, "2")).append('\n');
         VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
@@ -943,6 +943,15 @@ public class Launcher extends Activity {
         });
         settingsRow1.addView(presetBtn, wp);
         settingsRow1.addView(resBtn, wp);
+        final Button upscaleBtn = new Dmc5Ui.Row(this);
+        final SharedPreferences up = getSharedPreferences(PREFS, MODE_PRIVATE);
+        upscaleBtn.setText("Upscaler: " + (up.getBoolean("present_fsr", false) ? "SGSR 1" : "Off"));
+        upscaleBtn.setOnClickListener(v -> {
+            boolean on = !up.getBoolean("present_fsr", false);
+            up.edit().putBoolean("present_fsr", on).apply();
+            upscaleBtn.setText("Upscaler: " + (on ? "SGSR 1" : "Off"));
+        });
+        settingsRow1.addView(upscaleBtn, wp);
         settingsRow1.addView(fpsBtn, wp);
         pages[1].addView(settingsRow1);
         gfxMenu = new GfxMenu(this);
@@ -1000,7 +1009,7 @@ public class Launcher extends Activity {
         perfLogBtn = new Dmc5Ui.Row(this);
         perfLogBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            p.edit().putBoolean(PREF_PERF_LOG, !p.getBoolean(PREF_PERF_LOG, true)).apply();
+            p.edit().putBoolean(PREF_PERF_LOG, !p.getBoolean(PREF_PERF_LOG, false)).apply();
             updateSettingButtons();
         });
         settingsRow3.addView(hudBtn, wp);
@@ -1148,6 +1157,11 @@ public class Launcher extends Activity {
         settingsRow7.addView(vramBtn, wp);
         settingsRow7.addView(rumbleBtn, wp);
         pages[2].addView(settingsRow7);
+        TextView fgNote = new TextView(this);
+        fgNote.setText("Frame generation belum aktif di build ini: tombol di bawah belum berpengaruh ke game.");
+        fgNote.setTextColor(getColor(R.color.dmc_ash));
+        fgNote.setPadding(dp(20), dp(10), dp(20), dp(10));
+        pages[3].addView(fgNote);
         LinearLayout fr1 = fgRow();
         fgBtn = fgButton(fr1, v -> { SharedPreferences p = fgPrefs(); p.edit().putBoolean(PREF_LSFG_ON, !p.getBoolean(PREF_LSFG_ON, false)).apply(); updateSettingButtons(); });
         fgGenBtn = fgButton(fr1, v -> { SharedPreferences p = fgPrefs(); p.edit().putString(PREF_LSFG_GEN, "builtin".equals(p.getString(PREF_LSFG_GEN, "lossless")) ? "lossless" : "builtin").apply(); updateSettingButtons(); });
@@ -1330,7 +1344,7 @@ public class Launcher extends Activity {
         i.putExtra("touch_mode", p.getString(PREF_TOUCH, "auto"));
         i.putExtra("fps_hud", p.getBoolean(PREF_FPS_HUD, false));
         i.putExtra("adreno_turbo", p.getBoolean(PREF_ADRENO_TURBO, false));
-        i.putExtra("perf_log", p.getBoolean(PREF_PERF_LOG, true));
+        i.putExtra("perf_log", p.getBoolean(PREF_PERF_LOG, false));
         i.putExtra("cpu_cores", p.getString(PREF_CPU_CORES, "auto"));
         i.putExtra("shader_threads", p.getString(PREF_SHADER_THREADS, "2"));
         i.putExtra("aspect_mode", p.getString(PREF_ASPECT, "full"));

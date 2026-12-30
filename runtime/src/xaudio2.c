@@ -413,7 +413,7 @@ static void *xa_mixer_thread(void *arg)
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         double dt = (double)(now.tv_sec - last_log.tv_sec) + (double)(now.tv_nsec - last_log.tv_nsec) * 1e-9;
-        if (dt >= 10.0) {
+        if (dt >= 10.0 && getenv("W64_VERBOSE")) {
             w64_log("[xaudio2] last %.1fs: peak %.3f frames %lu (%.1fkHz) cbs %lu q %d..%d qlow %lu underruns %lu",
                     dt, peak, stat_frames, dt > 0 ? (double)stat_frames / (dt * 1000.0) : 0.0,
                     stat_cbs, stat_q_min, stat_q_max, stat_qlow, stat_underruns);

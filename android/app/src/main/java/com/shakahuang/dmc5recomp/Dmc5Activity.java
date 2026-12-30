@@ -135,6 +135,7 @@ public class Dmc5Activity extends SDLActivity {
             int[] rs = RenderRes.renderSize(resMode, aspectMode, panel[0], panel[1]);
             boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
             nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
+            nativeSetenv("HP_SGSR", presentFsr ? "1" : "0");
             nativeSetenv("W64_OUTPUT_SIZE", view[0] + "x" + view[1]);
             nativeSetenv("W64_RENDER_SIZE", rs[0] + "x" + rs[1]);
             Log.i("DMC5Recomp", "early render env " + rs[0] + "x" + rs[1] + " res=" + resMode + " aspect=" + aspectMode + " panel=" + panel[0] + "x" + panel[1]);
@@ -198,7 +199,7 @@ public class Dmc5Activity extends SDLActivity {
         int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
         boolean fpsHud = (in != null && in.hasExtra("fps_hud")) ? in.getBooleanExtra("fps_hud", false) : prefs.getBoolean(Launcher.PREF_FPS_HUD, false);
         boolean adrenoTurbo = (in != null && in.hasExtra("adreno_turbo")) ? in.getBooleanExtra("adreno_turbo", false) : prefs.getBoolean(Launcher.PREF_ADRENO_TURBO, false);
-        boolean perfLog = (in != null && in.hasExtra("perf_log")) ? in.getBooleanExtra("perf_log", true) : prefs.getBoolean(Launcher.PREF_PERF_LOG, true);
+        boolean perfLog = (in != null && in.hasExtra("perf_log")) ? in.getBooleanExtra("perf_log", false) : prefs.getBoolean(Launcher.PREF_PERF_LOG, false);
         String cpuCores = (in != null && in.hasExtra("cpu_cores")) ? in.getStringExtra("cpu_cores") : prefs.getString(Launcher.PREF_CPU_CORES, "auto");
         String shaderThreads = (in != null && in.hasExtra("shader_threads")) ? in.getStringExtra("shader_threads") : prefs.getString(Launcher.PREF_SHADER_THREADS, "2");
         String aspectMode = (in != null && in.hasExtra("aspect_mode")) ? in.getStringExtra("aspect_mode") : prefs.getString(Launcher.PREF_ASPECT, "full");
@@ -310,6 +311,7 @@ public class Dmc5Activity extends SDLActivity {
         boolean presentFsr = (in != null && in.hasExtra("present_fsr")) ? in.getBooleanExtra("present_fsr", false) : prefs.getBoolean("present_fsr", false);
         Log.i("DMC5Recomp", "render surface " + rs[0] + "x" + rs[1] + " aspect=" + aspectMode + " view=" + view[0] + "x" + view[1] + " panel=" + panel[0] + "x" + panel[1] + " presentFsr=" + presentFsr);
         nativeSetenv("HP_PRESENT_FSR", presentFsr ? "1" : "0");
+            nativeSetenv("HP_SGSR", presentFsr ? "1" : "0");
         nativeSetenv("W64_OUTPUT_SIZE", view[0] + "x" + view[1]);
         if (presentFsr) mSurface.getHolder().setFixedSize(view[0], view[1]);
         else mSurface.getHolder().setFixedSize(rs[0], rs[1]);
