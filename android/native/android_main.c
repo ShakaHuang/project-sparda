@@ -104,6 +104,21 @@ static void on_fault(int sig, siginfo_t *si, void *uc)
     { void w64_jit_sync_fault(CPU *c); if (w64_teb) w64_jit_sync_fault(w64_cpu()); }
 #endif
     if (w64_teb) w64_backtrace(w64_cpu());
+    /* Loop analysis: stack locals (loop count at rsp+0x20) and the whole faulting guest block. */
+    if (w64_teb) {
+        CPU *c = w64_cpu();
+        const uint32_t *s = (const uint32_t *)(uintptr_t)c->rsp;
+        w64_log("[loop] ebx=%#x rdi=%#llx [rsp+20]=%#x [rsp+28]=%#llx [rsp+44]=%#x", (unsigned)c->rbx,
+                (unsigned long long)c->rdi, s[8], *(const unsigned long long *)(s + 10), s[17]);
+    }
+    if (gva && w64_module_by_va(gva)) {
+        const uint8_t *q = (const uint8_t *)(uintptr_t)gva;
+        for (int off = 0; off < 0x300; off += 64) {
+            char hex[129];
+            for (int i = 0; i < 64; i++) snprintf(hex + 2 * i, 3, "%02x", q[off + i]);
+            w64_log("[loop-code] %#llx %s", (unsigned long long)(gva + off), hex);
+        }
+    }
     fflush(stderr);
     _exit(128 + sig);
 }
