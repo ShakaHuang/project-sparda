@@ -29,7 +29,8 @@
 
 Devil May Cry 5 (PC) running on Android ARM64. The game's x86-64 code is
 recompiled to ARM64 on the device itself, and its DirectX 11 rendering
-goes through DXVK to Vulkan. No emulator, no streaming.
+goes through DXVK to Vulkan.
+No emulator, no streaming.
 
 > [!IMPORTANT]
 > No game files are included. You need your own legally obtained PC copy
