@@ -133,7 +133,7 @@ export DMC5_LAZY_JIT=1
 echo "sdk.dir=$SDK" > android/local.properties
 (cd android && sh ./gradlew -q --no-daemon assembleRelease)
 VER=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)
-mkdir -p out
+mkdir -p out "$ROOT/work"
 RAW="android/app/build/outputs/apk/release/app-release.apk"
 ALIGNED="$ROOT/work/dmc5-aligned.apk"
 if [ "$MODE" = "aot" ]; then
