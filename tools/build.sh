@@ -38,9 +38,9 @@ JOBS=${JOBS:-$(nproc)}
 
 AOT_ASSETS="$ROOT/android/app/src/main/assets/aot"
 STAGE="$ROOT/work/aot-stage"
-cleanup() { rm -rf "$AOT_ASSETS" "$STAGE"; }
+cleanup() { rm -rf "$STAGE"; [ -n "$AOT_BUNDLE" ] || rm -rf "$AOT_ASSETS"; }
 trap cleanup EXIT
-rm -rf "$AOT_ASSETS" "$STAGE"
+rm -rf "$STAGE"; [ -n "$AOT_BUNDLE" ] || rm -rf "$AOT_ASSETS"
 
 echo "== 1/7 third-party sources"
 sh tools/fetch_deps.sh

@@ -42,6 +42,7 @@ if [ "$MODE" = "lazy" ]; then
   exec docker run --rm -v "$ROOT:/w" -w /w \
     -e JOBS="${JOBS:-}" \
     -e FORCE="${FORCE:-}" \
+    -e AOT_BUNDLE="${AOT_BUNDLE:-}" \
     -e DMC5_KEYSTORE="${DMC5_KEYSTORE:-}" \
     -e DMC5_KEYSTORE_PASSWORD="${DMC5_KEYSTORE_PASSWORD:-}" \
     -e DMC5_KEY_ALIAS="${DMC5_KEY_ALIAS:-}" \
