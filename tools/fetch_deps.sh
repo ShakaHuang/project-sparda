@@ -52,8 +52,8 @@ get https://raw.githubusercontent.com/nothings/stb/master/stb_vorbis.c stb/stb_v
 
 echo "third_party ready"
 for p in "$ROOT"/patches/dxvk-native/*.patch; do
-  git -C "$TP/dxvk-native" apply --check "$p" 2>/dev/null && git -C "$TP/dxvk-native" apply "$p" && echo "applied $p"
+  git -C "$TP/dxvk-native" apply --check "$p" 2>/dev/null && git -C "$TP/dxvk-native" apply "$p" && echo "applied $p" || true
 done
 for p in "$ROOT"/patches/dxvk-gplall/*.patch; do
-  git -C "$TP/dxvk-gplall" apply --check "$p" 2>/dev/null && git -C "$TP/dxvk-gplall" apply "$p" && echo "applied $p"
+  git -C "$TP/dxvk-gplall" apply --check "$p" 2>/dev/null && git -C "$TP/dxvk-gplall" apply "$p" && echo "applied $p" || true
 done
