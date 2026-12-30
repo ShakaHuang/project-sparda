@@ -145,6 +145,7 @@ static PFN_vkGetInstanceProcAddr g_sys_gipa = nullptr;
 static PFN_vkGetInstanceProcAddr g_layer_gipa = nullptr;
 static PFN_vkGetDeviceProcAddr g_layer_gdpa = nullptr;
 static PFN_vkGetDeviceProcAddr g_sys_gdpa = nullptr;
+static bool g_layer_is_malibridge = false;
 
 static VkInstance g_bcn_instance = VK_NULL_HANDLE;
 static VkResult VKAPI_CALL sysCreateDeviceNext(VkPhysicalDevice pd, const VkDeviceCreateInfo* ci,
@@ -193,7 +194,15 @@ static PFN_vkVoidFunction VKAPI_CALL sysGpdpa(VkInstance inst, const char* name)
 
 static VkResult VKAPI_CALL bcnCreateInstance(const VkInstanceCreateInfo* ci, const VkAllocationCallbacks* a, VkInstance* out) {
     auto real = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
-    void* lib = dlopen("libVkLayer_bcn.so", RTLD_NOW | RTLD_LOCAL);
+    /* MaliBridge's layer covers BC plus the other features stock Mali lacks and its shader
+     * compiler bugs. bcn_layer stays as the fallback (also: DMC5_MALI_LAYER=bcn). */
+    const char* pick = std::getenv("DMC5_MALI_LAYER");
+    void* lib = (pick && std::strcmp(pick, "bcn") == 0) ? nullptr
+        : dlopen("libVkLayer_malibridge_compat.so", RTLD_NOW | RTLD_LOCAL);
+    g_layer_is_malibridge = lib != nullptr;
+    if (!lib) lib = dlopen("libVkLayer_bcn.so", RTLD_NOW | RTLD_LOCAL);
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[vk] Mali layer: %s", g_layer_is_malibridge ? "MaliBridge" : "BCn");
+    fprintf(stderr, "[vk] Mali layer: %s\n", g_layer_is_malibridge ? "MaliBridge" : "BCn");
     if (!lib) { __android_log_print(ANDROID_LOG_ERROR, "DMC5Recomp", "[bcn] dlopen libVkLayer_bcn.so failed: %s", dlerror()); return real(ci, a, out); }
     g_layer_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
     g_layer_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(dlsym(lib, "vkGetDeviceProcAddr"));
@@ -220,10 +229,10 @@ static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCr
      * creation if DXVK enables it. Strip it (and Features2 chain) on the way down. */
     VkBool32 saved = VK_FALSE;
     auto* feats = const_cast<VkPhysicalDeviceFeatures*>(ci->pEnabledFeatures);
-    if (feats) { saved = feats->textureCompressionBC; feats->textureCompressionBC = VK_FALSE; }
+    if (feats && !g_layer_is_malibridge) { saved = feats->textureCompressionBC; feats->textureCompressionBC = VK_FALSE; }
     struct Saved2 { VkPhysicalDeviceFeatures2* f; VkBool32 v; } saved2[4]; int n2 = 0;
     for (auto* n = const_cast<VkBaseOutStructure*>(reinterpret_cast<const VkBaseOutStructure*>(ci->pNext));
-         n && n2 < 4; n = n->pNext) {
+         n && n2 < 4 && !g_layer_is_malibridge; n = n->pNext) {
         if (n->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2) {
             auto* f2 = reinterpret_cast<VkPhysicalDeviceFeatures2*>(n);
             saved2[n2++] = {f2, f2->features.textureCompressionBC};
@@ -241,7 +250,7 @@ static VkResult VKAPI_CALL bcnCreateDevice(VkPhysicalDevice pd, const VkDeviceCr
     VkDeviceCreateInfo copy = *ci;
     copy.pNext = &dchain;
     VkResult r = g_layer_create_device(pd, &copy, a, out);
-    if (feats) feats->textureCompressionBC = saved;
+    if (feats && !g_layer_is_malibridge) feats->textureCompressionBC = saved;
     for (int i = 0; i < n2; i++) saved2[i].f->features.textureCompressionBC = saved2[i].v;
     __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[bcn] vkCreateDevice (BC stripped=%d) -> %d", (int)saved, (int)r);
     return r;
@@ -409,7 +418,7 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
         const char* hud = std::getenv("DXVK_HUD");
         if (hud && *hud) setenv("BCN_ADD_WATERMARK", "1", 1);
         g_vk_gipa = reinterpret_cast<void*>(bcnGipa);
-        std::strncat(g_vk_summary, " + BCn layer", sizeof(g_vk_summary) - std::strlen(g_vk_summary) - 1);
+        std::strncat(g_vk_summary, " + Mali layer", sizeof(g_vk_summary) - std::strlen(g_vk_summary) - 1);
     }
 #endif
 }
