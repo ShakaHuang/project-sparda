@@ -556,6 +556,6 @@ replace("src/dxvk/dxvk_device_info.cpp",
 replace("src/dxvk/dxvk_device_info.cpp", "#include", "#include <cstdlib>\n#include <cstring>\n#include")
 
 # Record SHA256 of prepare_321.py for incremental builds
-sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()+b''.join(x.read_bytes() for x in sorted(pathlib.Path(__file__).resolve().parents[2].glob('patches/dxvk-gplall/*.patch')))).hexdigest()
+sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
 (dst / "PREPARE_321_SHA256").write_text(sha + "\n")
 print(f"[dxvk-321] prepared {dst} cleanly (sha={sha[:12]})")

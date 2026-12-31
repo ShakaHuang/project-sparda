@@ -91,7 +91,7 @@ PYEOF
   ls -lh "$AOT_ASSETS"
 fi
 
-echo "== 3/7 prepare DXVK Native 1.9.2 & DXVK 2.6.9 (GPLALL) + compile built-in Vulkan shaders"
+echo "== 3/7 prepare DXVK Native 1.9.2, DXVK 2.6.9 (GPLALL) & DXVK 3.2.1 (MaliBridge) + compile built-in Vulkan shaders"
 SRC=build/dxvk-src
 if [ ! -f "$SRC/PREPARE_SHA256" ] || [ "$(cat "$SRC/PREPARE_SHA256")" != "$(cat gfx/dxvk/prepare.py patches/dxvk-native/*.patch | sha256sum | cut -d' ' -f1)" ]; then
   git config --global --add safe.directory '*' 2>/dev/null || true
@@ -102,6 +102,10 @@ SRC269=build/dxvk-269
 if [ ! -f "$SRC269/PREPARE_269_SHA256" ] || [ "$(cat "$SRC269/PREPARE_269_SHA256")" != "$(cat gfx/dxvk/prepare_269.py patches/dxvk-gplall/*.patch | sha256sum | cut -d' ' -f1)" ]; then
   git config --global --add safe.directory '*' 2>/dev/null || true
   python3 gfx/dxvk/prepare_269.py third_party/dxvk-gplall "$SRC269"
+fi
+SRC321=build/dxvk-321
+if [ ! -f "$SRC321/PREPARE_321_SHA256" ] || [ "$(cat "$SRC321/PREPARE_321_SHA256")" != "$(sha256sum gfx/dxvk/prepare_321.py | cut -d' ' -f1)" ]; then
+  python3 gfx/dxvk/prepare_321.py third_party/dxvk-malibridge/dxvk-malibridge-3.2-f7895bd "$SRC321"
 fi
 
 echo "== 4/7 compile native Android libraries (arm64-v8a, 16-KiB aligned)"

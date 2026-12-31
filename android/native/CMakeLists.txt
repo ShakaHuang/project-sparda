@@ -4,6 +4,7 @@ set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 option(W64_LAZY_JIT "Clean-room on-device Cranelift ARM64 JIT (zero lifted game code)" ON)
 set(DXVK_SOURCE "${ROOT}/build/dxvk-src" CACHE PATH "DXVK 1.9.2 prepared by gfx/dxvk/prepare.py + shaders.py")
 set(DXVK_269_SOURCE "${ROOT}/build/dxvk-269" CACHE PATH "DXVK 2.6.9 GPLALL prepared by gfx/dxvk/prepare_269.py")
+set(DXVK_321_SOURCE "${ROOT}/build/dxvk-321" CACHE PATH "DXVK 3.2.1 MaliBridge prepared by gfx/dxvk/prepare_321.py")
 set(DMC5_JIT_LIB "${ROOT}/jit/target/aarch64-linux-android/release/libdmc5jit.a" CACHE FILEPATH "Cranelift ARM64 static library for Lazy JIT")
 
 # Ensure every shared library (SDL3, libmain, DXVK backends, adrenotools hooks) is 16-KiB ELF page aligned for Android 15+.
@@ -21,6 +22,9 @@ add_subdirectory(${ROOT}/gfx/dxvk dxvk_192)
 if(EXISTS "${DXVK_269_SOURCE}/PREPARE_269_SHA256")
   set(CMAKE_CURRENT_SOURCE_DIR_SAVED "${CMAKE_CURRENT_SOURCE_DIR}")
   add_subdirectory(${ROOT}/gfx/dxvk_269 dxvk_269)
+endif()
+if(EXISTS "${DXVK_321_SOURCE}/PREPARE_321_SHA256")
+  add_subdirectory(${ROOT}/gfx/dxvk_321 dxvk_321)
 endif()
 
 set(ADRENO_DIR "")
