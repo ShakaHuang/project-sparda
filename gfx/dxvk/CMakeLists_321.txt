@@ -4,7 +4,7 @@ project(hp_dxvk_321 C CXX)
 
 set(DXVK_321_SOURCE "" CACHE PATH "DXVK 3.2 source prepared by prepare_321.py")
 if(NOT EXISTS "${DXVK_321_SOURCE}/PREPARE_321_SHA256" OR NOT EXISTS "${DXVK_321_SOURCE}/generated"
-  "${DXVK_321_SOURCE}/dxbc-spirv")
+  OR NOT EXISTS "${DXVK_321_SOURCE}/dxbc-spirv")
   message(FATAL_ERROR "Run gfx/dxvk/prepare_321.py first (DXVK_321_SOURCE=${DXVK_321_SOURCE})")
 endif()
 
