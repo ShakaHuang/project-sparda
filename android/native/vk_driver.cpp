@@ -467,7 +467,15 @@ static void selectVulkanDriver(const char* tempDir) {
 extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
     selectVulkanDriver(tempDir);
 #ifdef DMC5_ADRENOTOOLS
-    if (!g_vk_gipa && systemLacksBc()) {
+    /* Gate on the system driver lacking BC, not on the absence of a custom
+     * driver: PanVK on Mali needs the layer too (same subgroup flicker),
+     * while Adreno/Turnip reports BC and stays untouched. */
+    void* customGipa = g_vk_gipa;
+    if (systemLacksBc()) {
+        /* systemLacksBc() leaves g_sys_gipa pointing at libvulkan.so; the
+         * layer's next-chain must land on the custom driver when there is one. */
+        if (customGipa)
+            g_sys_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(customGipa);
         /* DMC5 flicker on Mali: the game compacts its draw lists assuming 32-wide subgroups, Mali
          * runs 16. MaliBridge's DMC5 preset is keyed to its Steam app id, which it never learns
          * here (and its tested row is G925 only), so set the same switches directly. */
