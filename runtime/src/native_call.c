@@ -156,9 +156,10 @@ static int phdr_dxvk_cb(struct dl_phdr_info *info, size_t size, void *data)
 int hp_dxvk_load_backend(const char *ver, const char *userdir, void *vk_gipa)
 {
     if (g_dxvk) return 0;
+    int want_321 = (ver && (ver[0] == '3' || strstr(ver, "mali") || strstr(ver, "321")));
     int want_269 = (ver && (ver[0] == '2' || strstr(ver, "gpl") || strstr(ver, "269")));
-    const char *first = want_269 ? "libhp_dxvk_269.so" : "libhp_dxvk_192.so";
-    const char *fallback = want_269 ? "libhp_dxvk_192.so" : NULL;
+    const char *first = want_321 ? "libhp_dxvk_321.so" : want_269 ? "libhp_dxvk_269.so" : "libhp_dxvk_192.so";
+    const char *fallback = want_321 ? "libhp_dxvk_269.so" : want_269 ? "libhp_dxvk_192.so" : NULL;
 
     g_dxvk_dl = dlopen(first, RTLD_NOW | RTLD_LOCAL);
     if (!g_dxvk_dl) {

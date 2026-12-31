@@ -64,6 +64,7 @@
     <string name="setting_dxvk">DXVK: %1$s</string>
     <string name="dxvk_192">1.9.2</string>
     <string name="dxvk_269">2.6.9 (Default)</string>
+    <string name="dxvk_321">3.2.1 (MaliBridge)</string>
     <string name="setting_vram">VRAM Budget: %1$s</string>
     <string name="vram_auto">Auto</string>
     <string name="vram_512m">512 MB</string>

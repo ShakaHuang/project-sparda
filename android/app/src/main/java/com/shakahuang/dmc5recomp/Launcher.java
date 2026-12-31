@@ -498,7 +498,7 @@ public class Launcher extends Activity {
         tbdrSafeBtn.setText(getString(R.string.setting_tbdr_safe, getString(tbdrSafe ? R.string.opt_on : R.string.opt_off)));
 
         String dxvkVer = p.getString(PREF_DXVK_VER, "2.6.9");
-        dxvkBtn.setText(getString(R.string.setting_dxvk, getString("2.6.9".equals(dxvkVer) ? R.string.dxvk_269 : R.string.dxvk_192)));
+        dxvkBtn.setText(getString(R.string.setting_dxvk, getString("3.2.1".equals(dxvkVer) ? R.string.dxvk_321 : "2.6.9".equals(dxvkVer) ? R.string.dxvk_269 : R.string.dxvk_192)));
 
         String asyncMode = p.getString(PREF_DXVK_ASYNC, "gpl_async");
         int aStr = R.string.async_gpl;
@@ -1123,7 +1123,7 @@ public class Launcher extends Activity {
         dxvkBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             String cur = p.getString(PREF_DXVK_VER, "2.6.9");
-            String next = "2.6.9".equals(cur) ? "1.9.2" : "2.6.9";
+            String next = "2.6.9".equals(cur) ? "3.2.1" : "3.2.1".equals(cur) ? "1.9.2" : "2.6.9";
             p.edit().putString(PREF_DXVK_VER, next).apply();
             updateSettingButtons();
         });
