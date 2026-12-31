@@ -1,0 +1,20 @@
+diff --git a/android/native/android_main.c b/android/native/android_main.c
+index 36eba54..06ad338 100644
+--- a/android/native/android_main.c
++++ b/android/native/android_main.c
+@@ -986,6 +986,15 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
+     dmc5LoadCustomVulkanDriver(vk_tmp ? vk_tmp : w64_userdir);
+ 
+     /* Dynamically load selected DXVK backend (1.9.2 or 2.6.9-gplall) with automatic fallback. */
++    /* Opt-in shader dump: only when <gamedir>/shader_dump exists. Used to port MaliBridge's
++     * DMC5 flicker rewrite to DXVK 1.9.2 / 2.6.9. Delete the folder to turn it off. */
++    char dump_dir[1100];
++    snprintf(dump_dir, sizeof dump_dir, "%s/shader_dump", w64_gamedir);
++    struct stat dump_st;
++    if (!stat(dump_dir, &dump_st) && S_ISDIR(dump_st.st_mode)) {
++        setenv("DXVK_SHADER_DUMP_PATH", dump_dir, 1);
++        w64_log("[android] dumping DXVK shaders to %s", dump_dir);
++    }
+     const char *dxvk_req = getenv("DMC5_DXVK_BACKEND");
+     if (hp_dxvk_load_backend(dxvk_req, w64_userdir, dmc5GetVulkanInstanceProcAddr()) != 0) {
+         w64_log("[android] FATAL: failed to load any DXVK backend");
