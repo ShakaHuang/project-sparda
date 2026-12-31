@@ -1,0 +1,228 @@
+diff --git a/android/native/vk_driver.cpp b/android/native/vk_driver.cpp
+index 9e8779d..9bc60aa 100644
+--- a/android/native/vk_driver.cpp
++++ b/android/native/vk_driver.cpp
+@@ -169,11 +169,193 @@ static VkResult VKAPI_CALL sysCreateInstanceNext(const VkInstanceCreateInfo* ci,
+     fprintf(stderr, "[bcn] next vkCreateInstance -> %d inst=%p\n", r, (void*)g_bcn_instance);
+     return r;
+ }
++/* PanVK parity with the stock Arm driver.
++ *
++ * DXVK builds its SPIR-V from what the driver reports. PanVK reports more than Arm's driver, so the
++ * game's compaction shaders come out in another form and MaliBridge's lockstep fix turns all of its
++ * barriers into memory-only ones (same 3 and 14 barrier points as on stock, none that synchronize),
++ * so the flicker stays. This filter sits under the layer, next to the driver: on PanVK it reports
++ * what the stock driver of this phone reports for the things that shape DXVK's shaders and paths.
++ * Nothing here is used on the stock driver or on non-PanVK drivers. DMC5_PANVK_PARITY=0 turns it off. */
++static constexpr uint32_t kDriverArm = 9, kDriverPanvk = 20; /* VkDriverId */
++
++static struct {
++    bool on = false;
++    std::vector<VkExtensionProperties> exts;
++    VkPhysicalDeviceFloatControlsProperties fc{};
++    VkPhysicalDeviceLimits limits{};
++    uint32_t apiVersion = 0;
++} g_parity;
++
++/* Extensions DXVK turns into different shaders, pipelines or image layouts. Hidden only when the
++ * stock driver does not have them. */
++static const char* const kParityHide[] = {
++    "VK_KHR_shader_float_controls2",
++    "VK_KHR_shader_subgroup_uniform_control_flow",
++    "VK_KHR_shader_untyped_pointers",
++    "VK_EXT_graphics_pipeline_library",
++    "VK_KHR_unified_image_layouts",
++};
++
++static uint32_t driverIdOf(PFN_vkGetPhysicalDeviceProperties2 gp2, VkPhysicalDevice pd) {
++    VkPhysicalDeviceDriverProperties drv{};
++    drv.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
++    VkPhysicalDeviceProperties2 p2{};
++    p2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
++    p2.pNext = &drv;
++    gp2(pd, &p2);
++    return static_cast<uint32_t>(drv.driverID);
++}
++
++/* Call while g_sys_gipa still points at the system libvulkan.so. */
++static void queryStockParity() {
++    const char* env = std::getenv("DMC5_PANVK_PARITY");
++    if (env && std::strcmp(env, "0") == 0) return;
++    auto create = reinterpret_cast<PFN_vkCreateInstance>(g_sys_gipa(VK_NULL_HANDLE, "vkCreateInstance"));
++    VkApplicationInfo app{};
++    app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
++    app.apiVersion = VK_API_VERSION_1_3;
++    VkInstanceCreateInfo ci{};
++    ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
++    ci.pApplicationInfo = &app;
++    VkInstance inst = VK_NULL_HANDLE;
++    if (!create || create(&ci, nullptr, &inst) != VK_SUCCESS) return;
++    auto devs = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(g_sys_gipa(inst, "vkEnumeratePhysicalDevices"));
++    auto gp2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(g_sys_gipa(inst, "vkGetPhysicalDeviceProperties2"));
++    auto enumExt = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
++        g_sys_gipa(inst, "vkEnumerateDeviceExtensionProperties"));
++    auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(g_sys_gipa(inst, "vkDestroyInstance"));
++    VkPhysicalDevice pd = VK_NULL_HANDLE;
++    uint32_t n = 1;
++    if (devs && gp2 && enumExt && devs(inst, &n, &pd) >= 0 && n > 0 && driverIdOf(gp2, pd) == kDriverArm) {
++        g_parity.fc.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FLOAT_CONTROLS_PROPERTIES;
++        VkPhysicalDeviceProperties2 p2{};
++        p2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
++        p2.pNext = &g_parity.fc;
++        gp2(pd, &p2);
++        g_parity.fc.pNext = nullptr;
++        g_parity.limits = p2.properties.limits;
++        g_parity.apiVersion = p2.properties.apiVersion;
++        uint32_t count = 0;
++        if (enumExt(pd, nullptr, &count, nullptr) == VK_SUCCESS && count) {
++            g_parity.exts.resize(count);
++            if (enumExt(pd, nullptr, &count, g_parity.exts.data()) == VK_SUCCESS) g_parity.on = true;
++        }
++    }
++    if (destroy) destroy(inst, nullptr);
++}
++
++static bool parityApplies(VkPhysicalDevice pd) {
++    if (!g_parity.on) return false;
++    auto gp2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
++        g_sys_gipa(g_bcn_instance, "vkGetPhysicalDeviceProperties2"));
++    return gp2 && driverIdOf(gp2, pd) == kDriverPanvk;
++}
++
++static void parityProps(VkPhysicalDeviceProperties& p) {
++    if (g_parity.apiVersion && p.apiVersion > g_parity.apiVersion) p.apiVersion = g_parity.apiVersion;
++    auto& l = p.limits;
++    const auto& s = g_parity.limits;
++    if (l.maxUniformBufferRange > s.maxUniformBufferRange) l.maxUniformBufferRange = s.maxUniformBufferRange;
++    if (l.maxPerStageDescriptorUniformBuffers > s.maxPerStageDescriptorUniformBuffers)
++        l.maxPerStageDescriptorUniformBuffers = s.maxPerStageDescriptorUniformBuffers;
++    if (l.minStorageBufferOffsetAlignment < s.minStorageBufferOffsetAlignment)
++        l.minStorageBufferOffsetAlignment = s.minStorageBufferOffsetAlignment;
++}
++
++#define PARITY_COPY_FLOAT(dst) do { \
++    const auto& s = g_parity.fc; \
++    (dst).denormBehaviorIndependence = s.denormBehaviorIndependence; \
++    (dst).roundingModeIndependence = s.roundingModeIndependence; \
++    (dst).shaderSignedZeroInfNanPreserveFloat16 = s.shaderSignedZeroInfNanPreserveFloat16; \
++    (dst).shaderSignedZeroInfNanPreserveFloat32 = s.shaderSignedZeroInfNanPreserveFloat32; \
++    (dst).shaderSignedZeroInfNanPreserveFloat64 = s.shaderSignedZeroInfNanPreserveFloat64; \
++    (dst).shaderDenormPreserveFloat16 = s.shaderDenormPreserveFloat16; \
++    (dst).shaderDenormPreserveFloat32 = s.shaderDenormPreserveFloat32; \
++    (dst).shaderDenormPreserveFloat64 = s.shaderDenormPreserveFloat64; \
++    (dst).shaderDenormFlushToZeroFloat16 = s.shaderDenormFlushToZeroFloat16; \
++    (dst).shaderDenormFlushToZeroFloat32 = s.shaderDenormFlushToZeroFloat32; \
++    (dst).shaderDenormFlushToZeroFloat64 = s.shaderDenormFlushToZeroFloat64; \
++    (dst).shaderRoundingModeRTEFloat16 = s.shaderRoundingModeRTEFloat16; \
++    (dst).shaderRoundingModeRTEFloat32 = s.shaderRoundingModeRTEFloat32; \
++    (dst).shaderRoundingModeRTEFloat64 = s.shaderRoundingModeRTEFloat64; \
++    (dst).shaderRoundingModeRTZFloat16 = s.shaderRoundingModeRTZFloat16; \
++    (dst).shaderRoundingModeRTZFloat32 = s.shaderRoundingModeRTZFloat32; \
++    (dst).shaderRoundingModeRTZFloat64 = s.shaderRoundingModeRTZFloat64; \
++} while (0)
++
++static void VKAPI_CALL parityGetProps(VkPhysicalDevice pd, VkPhysicalDeviceProperties* out) {
++    auto real = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
++        g_sys_gipa(g_bcn_instance, "vkGetPhysicalDeviceProperties"));
++    real(pd, out);
++    if (parityApplies(pd)) parityProps(*out);
++}
++
++static void VKAPI_CALL parityGetProps2(VkPhysicalDevice pd, VkPhysicalDeviceProperties2* out) {
++    auto real = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
++        g_sys_gipa(g_bcn_instance, "vkGetPhysicalDeviceProperties2"));
++    real(pd, out);
++    if (!parityApplies(pd)) return;
++    parityProps(out->properties);
++    for (auto* n = static_cast<VkBaseOutStructure*>(out->pNext); n; n = n->pNext) {
++        if (n->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FLOAT_CONTROLS_PROPERTIES)
++            PARITY_COPY_FLOAT(*reinterpret_cast<VkPhysicalDeviceFloatControlsProperties*>(n));
++        else if (n->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES)
++            PARITY_COPY_FLOAT(*reinterpret_cast<VkPhysicalDeviceVulkan12Properties*>(n));
++    }
++}
++
++static VkResult VKAPI_CALL parityEnumExt(VkPhysicalDevice pd, const char* layer, uint32_t* count,
++                                         VkExtensionProperties* out) {
++    auto real = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
++        g_sys_gipa(g_bcn_instance, "vkEnumerateDeviceExtensionProperties"));
++    if (layer || !parityApplies(pd)) return real(pd, layer, count, out);
++    uint32_t n = 0;
++    VkResult r = real(pd, nullptr, &n, nullptr);
++    if (r != VK_SUCCESS) return r;
++    std::vector<VkExtensionProperties> all(n);
++    r = real(pd, nullptr, &n, all.data());
++    if (r != VK_SUCCESS) return r;
++    all.resize(n);
++    std::vector<VkExtensionProperties> kept;
++    for (const auto& e : all) {
++        bool hide = false;
++        for (const char* h : kParityHide) hide = hide || std::strcmp(e.extensionName, h) == 0;
++        for (const auto& s : g_parity.exts)
++            if (hide && std::strcmp(e.extensionName, s.extensionName) == 0) hide = false;
++        if (!hide) kept.push_back(e);
++    }
++    static bool logged = false;
++    if (!logged) {
++        logged = true;
++        fprintf(stderr, "[vk] PanVK parity: on, %zu extension(s) hidden to match the stock driver\n",
++                all.size() - kept.size());
++    }
++    if (!out) { *count = static_cast<uint32_t>(kept.size()); return VK_SUCCESS; }
++    uint32_t cap = *count, total = static_cast<uint32_t>(kept.size());
++    *count = cap < total ? cap : total;
++    for (uint32_t i = 0; i < *count; i++) out[i] = kept[i];
++    return cap < total ? VK_INCOMPLETE : VK_SUCCESS;
++}
++
++static PFN_vkVoidFunction parityHook(const char* name) {
++    if (!g_parity.on) return nullptr;
++    if (std::strcmp(name, "vkEnumerateDeviceExtensionProperties") == 0)
++        return reinterpret_cast<PFN_vkVoidFunction>(parityEnumExt);
++    if (std::strcmp(name, "vkGetPhysicalDeviceProperties") == 0)
++        return reinterpret_cast<PFN_vkVoidFunction>(parityGetProps);
++    if (std::strcmp(name, "vkGetPhysicalDeviceProperties2") == 0 ||
++        std::strcmp(name, "vkGetPhysicalDeviceProperties2KHR") == 0)
++        return reinterpret_cast<PFN_vkVoidFunction>(parityGetProps2);
++    return nullptr;
++}
++
+ static PFN_vkVoidFunction VKAPI_CALL sysGipaNext(VkInstance inst, const char* name) {
+     if (std::strcmp(name, "vkCreateInstance") == 0)
+         return reinterpret_cast<PFN_vkVoidFunction>(sysCreateInstanceNext);
+     if (std::strcmp(name, "vkCreateDevice") == 0)
+         return reinterpret_cast<PFN_vkVoidFunction>(sysCreateDeviceNext);
++    if (auto f = parityHook(name)) return f;
+     if (inst == VK_NULL_HANDLE) inst = g_bcn_instance;
+     auto f = g_sys_gipa(inst, name);
+     return f;
+@@ -187,6 +369,7 @@ static PFN_vkVoidFunction VKAPI_CALL sysGdpa(VkDevice dev, const char* name) {
+ }
+ 
+ static PFN_vkVoidFunction VKAPI_CALL sysGpdpa(VkInstance inst, const char* name) {
++    if (auto f = parityHook(name)) return f;
+     auto gpdpa = reinterpret_cast<PFN_GetPhysicalDeviceProcAddr>(
+         g_sys_gipa(inst ? inst : g_bcn_instance, "vkGetPhysicalDeviceProcAddr"));
+     if (gpdpa) return gpdpa(inst, name);
+@@ -474,8 +657,10 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
+     if (systemLacksBc()) {
+         /* systemLacksBc() leaves g_sys_gipa pointing at libvulkan.so; the
+          * layer's next-chain must land on the custom driver when there is one. */
+-        if (customGipa)
++        if (customGipa) {
++            queryStockParity(); /* before g_sys_gipa leaves the system driver */
+             g_sys_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(customGipa);
++        }
+         /* DMC5 flicker on Mali: the game compacts its draw lists assuming 32-wide subgroups, Mali
+          * runs 16. MaliBridge's DMC5 preset is keyed to its Steam app id, which it never learns
+          * here (and its tested row is G925 only), so set the same switches directly. */
+@@ -499,6 +684,9 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
+          * every texture it decodes, so "decode ran" can be told from "present failed". */
+         const char* hud = std::getenv("DXVK_HUD");
+         if (hud && *hud) setenv("BCN_ADD_WATERMARK", "1", 1);
++        /* Arm errata are workarounds for Arm's shader compiler and kernel driver; forced onto
++         * PanVK they only cost time. */
++        if (g_parity.on) unsetenv("VKBRIDGE_ERRATA");
+         g_vk_gipa = reinterpret_cast<void*>(bcnGipa);
+         std::strncat(g_vk_summary, " + Mali layer", sizeof(g_vk_summary) - std::strlen(g_vk_summary) - 1);
+     }
