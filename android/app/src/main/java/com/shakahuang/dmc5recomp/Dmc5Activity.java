@@ -212,7 +212,7 @@ public class Dmc5Activity extends SDLActivity {
         int frameQueue = (in != null && in.hasExtra("frame_queue")) ? in.getIntExtra("frame_queue", 1) : prefs.getInt(Launcher.PREF_FRAME_QUEUE, 1);
         boolean tbdrSafe = (in != null && in.hasExtra("tbdr_safe")) ? in.getBooleanExtra("tbdr_safe", false) : prefs.getBoolean(Launcher.PREF_TBDR_SAFE, false);
         String dxvkVer = (in != null && in.hasExtra("dxvk_ver")) ? in.getStringExtra("dxvk_ver") : prefs.getString(Launcher.PREF_DXVK_VER, "2.6.9");
-        String dxvkAsync = (in != null && in.hasExtra("dxvk_async")) ? in.getStringExtra("dxvk_async") : prefs.getString(Launcher.PREF_DXVK_ASYNC, "gpl_async");
+        String dxvkAsync = (in != null && in.hasExtra("dxvk_async")) ? in.getStringExtra("dxvk_async") : prefs.getString(Launcher.PREF_DXVK_ASYNC, "auto");
         String vramMb = (in != null && in.hasExtra("vram_mb")) ? in.getStringExtra("vram_mb") : prefs.getString(Launcher.PREF_VRAM_MB, "auto");
         int rumbleMode = (in != null && in.hasExtra("rumble_mode")) ? in.getIntExtra("rumble_mode", 3) : prefs.getInt(Launcher.PREF_RUMBLE, 3);
         float mouseSens = (in != null && in.hasExtra("mouse_sens")) ? in.getFloatExtra("mouse_sens", 1.0f) : prefs.getFloat(Launcher.PREF_MOUSE_SENS, 1.0f);
@@ -228,7 +228,7 @@ public class Dmc5Activity extends SDLActivity {
         nativeSetenv("HP_MAX_FRAME_LATENCY", String.valueOf(frameQueue));
         nativeSetenv("HP_TBDR_SAFE", tbdrSafe ? "1" : "0");
         nativeSetenv("DMC5_DXVK_BACKEND", dxvkVer != null ? dxvkVer : "2.6.9");
-        nativeSetenv("DMC5_DXVK_ASYNC", dxvkAsync != null ? dxvkAsync : "gpl_async");
+        nativeSetenv("DMC5_DXVK_ASYNC", dxvkAsync != null ? dxvkAsync : "auto");
         if (vramMb != null && !vramMb.isEmpty() && !"auto".equals(vramMb)) nativeSetenv("W64_VRAM_MB", vramMb);
         else nativeSetenv("W64_VRAM_MB", "");
         nativeSetenv("DMC5_RUMBLE_MODE", String.valueOf(rumbleMode));

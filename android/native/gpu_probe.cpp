@@ -54,3 +54,10 @@ Java_com_shakahuang_dmc5recomp_Launcher_nativeGpuProbe(JNIEnv* env, jclass, jstr
     if (destroy) destroy(inst,0);
     return env->NewStringUTF(out);
 }
+
+extern "C" const char* dmc5QuerySystemGpuName(void);
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_shakahuang_dmc5recomp_Launcher_nativeGpuName(JNIEnv* env, jclass) {
+    const char* n = dmc5QuerySystemGpuName();
+    return env->NewStringUTF(n ? n : "");
+}

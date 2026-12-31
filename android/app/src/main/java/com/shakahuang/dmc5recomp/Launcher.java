@@ -299,7 +299,7 @@ public class Launcher extends Activity {
     private Button[] menuBtns;
     private GfxMenu gfxMenu;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
-    private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn, maliSafeBtn;
+    private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn;
     private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
@@ -541,10 +541,10 @@ public class Launcher extends Activity {
         String dxvkVer = p.getString(PREF_DXVK_VER, "2.6.9");
         dxvkBtn.setText(getString(R.string.setting_dxvk, getString("3.2.1".equals(dxvkVer) ? R.string.dxvk_321 : "2.6.9".equals(dxvkVer) ? R.string.dxvk_269 : R.string.dxvk_192)));
 
-        String asyncMode = p.getString(PREF_DXVK_ASYNC, "gpl_async");
+        String asyncMode = p.getString(PREF_DXVK_ASYNC, "auto");
         int aStr = R.string.async_gpl;
         if ("async".equals(asyncMode)) aStr = R.string.async_only;
-        else if ("off".equals(asyncMode)) aStr = R.string.async_off;
+        else if ("off".equals(asyncMode) || isMaliDevice()) aStr = R.string.async_off;
         asyncBtn.setText(getString(R.string.setting_async, getString(aStr)));
 
         String vram = p.getString(PREF_VRAM_MB, "auto");
@@ -578,8 +578,7 @@ public class Launcher extends Activity {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         List<String> modes = new ArrayList<>();
         modes.add("system");
-        modes.add("auto");
-        modes.add("turnip");
+        if (!isMaliDevice()) { modes.add("auto"); modes.add("turnip"); }
         for (VulkanDriverManager.CustomDriver d : VulkanDriverManager.list(this)) {
             modes.add("custom:" + d.id);
         }
@@ -641,7 +640,7 @@ public class Launcher extends Activity {
           .append(" fq=").append(p.getInt(PREF_FRAME_QUEUE, 1))
           .append(" tbdrSafe=").append(p.getBoolean(PREF_TBDR_SAFE, false))
           .append(" dxvk=").append(p.getString(PREF_DXVK_VER, "2.6.9"))
-          .append(" async=").append(p.getString(PREF_DXVK_ASYNC, "gpl_async"))
+          .append(" async=").append(p.getString(PREF_DXVK_ASYNC, "auto"))
           .append(" vram=").append(p.getString(PREF_VRAM_MB, "auto"))
           .append(" rumble=").append(p.getInt(PREF_RUMBLE, 3))
           .append(" preset=").append(p.getString(PREF_PRESET, defaultPreset()))
@@ -798,6 +797,19 @@ public class Launcher extends Activity {
 
 
     private static native String nativeGpuProbe(String mode, String dir, String lib, String name, String tmp);
+    private static native String nativeGpuName();
+
+    private boolean isMaliDevice() {
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String gpu = p.getString("gpu_name", null);
+        if (gpu == null) {
+            try { System.loadLibrary("gpuprobe"); gpu = nativeGpuName(); }
+            catch (Throwable e) { gpu = ""; }
+            if (gpu == null) gpu = "";
+            p.edit().putString("gpu_name", gpu).apply();
+        }
+        return gpu.contains("Mali") || gpu.contains("Immortalis");
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
@@ -1128,33 +1140,8 @@ public class Launcher extends Activity {
             p.edit().putBoolean(PREF_TBDR_SAFE, !p.getBoolean(PREF_TBDR_SAFE, false)).apply();
             updateSettingButtons();
         });
-        maliSafeBtn = new Dmc5Ui.Row(this);
-        maliSafeBtn.setText("Mali Safe");
-        maliSafeBtn.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-            .setTitle("Terapkan preset Mali Safe? / Apply Mali Safe preset?")
-            .setMessage("Setting berikut akan diganti / These settings will be replaced:\n\n"
-                + "DXVK: 1.9.2\nDXVK async: gpl_async\nResolution: 360p\nPreset: low\n"
-                + "FPS cap: 30\nFrame queue: 2\nVRAM: 3072 MB\nTBDR safe: on\n\n"
-                + "Kualitas gambar turun. Belum terbukti menghilangkan semua force close.\n"
-                + "Image quality drops. Not proven to stop every crash.")
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok, (dlg, which) -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putBoolean(PREF_TBDR_SAFE, true)
-                    .putString(PREF_DXVK_VER, "1.9.2")
-                    .putString(PREF_DXVK_ASYNC, "gpl_async")
-                    .putString(PREF_RES, "360")
-                    .putString(PREF_PRESET, "low")
-                    .putInt(PREF_FPS, 30)
-                    .putInt(PREF_FRAME_QUEUE, 2)
-                    .putString(PREF_VRAM_MB, "3072")
-                    .apply();
-                updateSettingButtons();
-            })
-            .show());
         settingsRow6.addView(frameQueueBtn, wp);
         settingsRow6.addView(tbdrSafeBtn, wp);
-        settingsRow6.addView(maliSafeBtn, wp);
         pages[2].addView(settingsRow6);
 
         LinearLayout settingsRow7 = new LinearLayout(this);
@@ -1171,8 +1158,9 @@ public class Launcher extends Activity {
         asyncBtn = new Dmc5Ui.Row(this);
         asyncBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            String cur = p.getString(PREF_DXVK_ASYNC, "gpl_async");
-            String next = "gpl_async".equals(cur) ? "async" : "async".equals(cur) ? "off" : "gpl_async";
+            String cur = p.getString(PREF_DXVK_ASYNC, "auto");
+            String next = isMaliDevice() ? ("async".equals(cur) ? "off" : "async")
+                : "gpl_async".equals(cur) ? "async" : "async".equals(cur) ? "off" : "gpl_async";
             p.edit().putString(PREF_DXVK_ASYNC, next).apply();
             updateSettingButtons();
         });
@@ -1395,7 +1383,7 @@ public class Launcher extends Activity {
         i.putExtra("tbdr_safe", p.getBoolean(PREF_TBDR_SAFE, false));
         String overrideDxvk = getIntent() != null ? getIntent().getStringExtra("dxvk_ver") : null;
         i.putExtra("dxvk_ver", overrideDxvk != null ? overrideDxvk : p.getString(PREF_DXVK_VER, "2.6.9"));
-        i.putExtra("dxvk_async", p.getString(PREF_DXVK_ASYNC, "gpl_async"));
+        i.putExtra("dxvk_async", p.getString(PREF_DXVK_ASYNC, "auto"));
         i.putExtra("vram_mb", p.getString(PREF_VRAM_MB, "auto"));
         i.putExtra("rumble_mode", p.getInt(PREF_RUMBLE, 3));
         i.putExtra("mouse_sens", p.getFloat(PREF_MOUSE_SENS, 1.0f));

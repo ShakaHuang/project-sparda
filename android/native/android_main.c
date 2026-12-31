@@ -1003,10 +1003,14 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
      *   gpl_async (default) = GPL + Async (best stutter elimination on Vulkan 1.3 + GPL drivers)
      *   async               = Pure Async (GPL disabled; useful on drivers where GPL hitches)
      *   off                 = Synchronous (zero pop-in, relies on shader/pipeline cache) */
+    extern const char *dmc5GetDetectedGpu(void);
+    const char *gpu_name = dmc5GetDetectedGpu();
+    int is_mali = gpu_name && (strstr(gpu_name, "Mali") || strstr(gpu_name, "Immortalis"));
     const char *async_mode = getenv("DMC5_DXVK_ASYNC");
-    if (!async_mode || !*async_mode) async_mode = "gpl_async";
-    int async_on = (strcmp(async_mode, "off") != 0);
-    int gpl_on = (strcmp(async_mode, "async") != 0);
+    if (!async_mode || !*async_mode) async_mode = "auto";
+    int async_on = 0, gpl_on = 0;
+    if (strcmp(async_mode, "async") == 0) async_on = 1;
+    else if (!is_mali && strcmp(async_mode, "off") != 0) { async_on = 1; gpl_on = 1; }
     setenv("DXVK_ASYNC", async_on ? "1" : "0", 1);
     setenv("DXVK_GPLASYNCCACHE", (async_on && gpl_on) ? "1" : "0", 1);
     const char *sh_env = getenv("HP_DXVK_ASYNC_THREADS");

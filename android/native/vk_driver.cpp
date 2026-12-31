@@ -117,6 +117,12 @@ static std::string querySystemVulkanGpu(uint32_t* outVendorId, uint32_t* outApiV
     return name;
 }
 
+extern "C" const char* dmc5QuerySystemGpuName(void) {
+    static std::string cached;
+    if (cached.empty()) cached = querySystemVulkanGpu(nullptr, nullptr);
+    return cached.c_str();
+}
+
 static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t sysApiVersion) {
     if (vendorId != 0 && vendorId != 0x5143) return false; // 0x5143 = Qualcomm
     std::string lower;
