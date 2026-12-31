@@ -27,7 +27,7 @@ Building the Android APK fetches and links the following open-source third-party
 ## DXVK MaliBridge 3.2
 - **Project**: ASEbrahim's DXVK build from MaliBridge (<https://github.com/ASEbrahim/MaliBridge>), upstream <https://github.com/doitsujin/dxvk>, revision `f7895bd`
 - **License**: zlib/libpng License (with `dxbc-spirv`, MIT)
-- **Usage**: Optional Direct3D 11 translation backend tuned for Mali GPUs. No public git repository exists for this fork, so the pinned source tarball is vendored at `gfx/dxvk/dxvk-malibridge-3.2-f7895bd-src.tar.zst` (SHA-256 `66d5f84ac476d4dd42834fced17848e87ba0277e91b7dbe9cddfd0427a08a40f`) and extracted by `tools/fetch_deps.sh`.
+- **Usage**: Optional Direct3D 11 translation backend tuned for Mali GPUs. No public git repository exists for this fork, so the pinned source tarball is hosted on this repo's GitHub Releases (`deps-malibridge-3.2`, SHA-256 `538cd77af2545734f561e015a39ac8f821a145df5e852a19afbb8dd00a5ef494`) and extracted by `tools/fetch_deps.sh`.
 
 ## MaliBridge Vulkan Layer
 - **Project**: <https://github.com/ASEbrahim/MaliBridge>, pinned revision `e1728682838d`
