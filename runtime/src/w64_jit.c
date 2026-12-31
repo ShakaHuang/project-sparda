@@ -6,6 +6,7 @@
  */
 #ifdef W64_LAZY_JIT
 #define _GNU_SOURCE
+#include <dirent.h>
 #include "w64.h"
 #include "eh64.h"
 #include <math.h>
@@ -511,8 +512,17 @@ int w64_jit_setup(const char *userdir)
     snprintf(cdir, sizeof cdir, "%s/jit_cache", userdir && *userdir ? userdir : ".");
     mkdir(cdir, 0777);
     w64_jit_set_eh_hook((void *)(uintptr_t)w64_jit_eh_call);
-    /* before the JIT hashes and translates the image */
-    w64_perf_apply((uint8_t *)(uintptr_t)g_mods[0].base, (size_t)g_mods[0].size, w64_gamedir);
+    /* The AOT bundle is named by a hash of the UNPATCHED code section: any performance.ini
+     * patch changes that hash and the whole bundle is silently ignored. AOT wins. */
+    int has_aot = 0;
+    DIR *d = opendir(cdir);
+    if (d) {
+        for (struct dirent *e; !has_aot && (e = readdir(d));)
+            has_aot = strstr(e->d_name, "-aot-c") != NULL && strstr(e->d_name, ".bin") != NULL;
+        closedir(d);
+    }
+    if (has_aot) w64_log("[perf] AOT bundle present: performance.ini code patches skipped");
+    else w64_perf_apply((uint8_t *)(uintptr_t)g_mods[0].base, (size_t)g_mods[0].size, w64_gamedir);
     if (w64_jit_init(g_mods[0].base, (const uint8_t *)(uintptr_t)g_mods[0].base,
                      (size_t)g_mods[0].size, cdir) != 0) {
         w64_log("[jit] w64_jit_init failed");
