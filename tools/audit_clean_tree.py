@@ -2,13 +2,19 @@
 """Clean-room repository audit for project-sparda.
 Verifies no copyrighted game files, lifted C code, binaries, APKs, keystores,
 private LAN IPs, or internal infrastructure names are tracked or staged in git."""
-import pathlib, re, subprocess, sys
+import hashlib, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 FORBIDDEN_EXTS = {
     ".exe", ".dll", ".pak", ".bin", ".apk", ".so", ".a", ".o", ".obj",
     ".keystore", ".jks", ".dmp", ".pdb", ".wem", ".bnk", ".tex", ".mesh",
+}
+# Pinned third-party source tarballs with no public git repo to fetch from.
+# Allowed over the size limit only while the hash matches exactly.
+ALLOWED_LARGE = {
+    "gfx/dxvk/dxvk-malibridge-3.2-f7895bd-src.tar.zst":
+        "66d5f84ac476d4dd42834fced17848e87ba0277e91b7dbe9cddfd0427a08a40f",
 }
 FORBIDDEN_DIRS = ("build/", "work/", "out/", "third_party/", "ref/", "gen/", "jit/target/")
 SECRET_PATTERNS = [
@@ -34,6 +40,11 @@ def main():
             continue
         if p.suffix.lower() in FORBIDDEN_EXTS and rel != "android/gradle/wrapper/gradle-wrapper.jar":
             errs.append(f"forbidden binary/asset extension: {rel}")
+            continue
+        if rel in ALLOWED_LARGE:
+            digest = hashlib.sha256(p.read_bytes()).hexdigest()
+            if digest != ALLOWED_LARGE[rel]:
+                errs.append(f"pinned tarball hash mismatch: {rel} ({digest})")
             continue
         if p.stat().st_size > 2 * 1024 * 1024:
             errs.append(f"file > 2 MiB: {rel} ({p.stat().st_size} B)")

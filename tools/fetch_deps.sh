@@ -25,6 +25,14 @@ if [ ! -d dxvk-gplall/.git ]; then
   echo "dxvk-gplall GPLALL-master-2.6.9"
 fi
 
+# DXVK MaliBridge 3.2 (zlib): no public git repo, source ships as a release
+# tarball, so the pinned copy lives in gfx/dxvk/ and is extracted here.
+if [ ! -d dxvk-malibridge/dxvk-malibridge-3.2-f7895bd/src/dxvk ]; then
+  echo "extract dxvk-malibridge 3.2 f7895bd"
+  mkdir -p dxvk-malibridge
+  tar --use-compress-program=unzstd -xf "$ROOT/gfx/dxvk/dxvk-malibridge-3.2-f7895bd-src.tar.zst" -C dxvk-malibridge
+fi
+
 [ -d SDL3-3.2.12 ] || {
   get https://github.com/libsdl-org/SDL/releases/download/release-3.2.12/SDL3-3.2.12.tar.gz dl/SDL3-3.2.12.tar.gz
   tar xzf dl/SDL3-3.2.12.tar.gz

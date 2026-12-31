@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Prepare Digger1955/dxvk-gplall (DXVK 2.6.9 Vulkan 1.3 + GPL + Async + Low Latency)
+"""Prepare DXVK MaliBridge 3.2 (ASEbrahim fork, Vulkan 1.3)
 for Android arm64 DXVK-Native shared library build (libhp_dxvk_321.so).
 
-Usage: prepare_321.py <src third_party/dxvk-gplall> <dst build/dxvk-269>
+Usage: prepare_321.py <src third_party/dxvk-malibridge/dxvk-malibridge-3.2-f7895bd> <dst build/dxvk-321>
 """
 import hashlib, pathlib, shutil, subprocess, sys
 
@@ -10,7 +10,7 @@ src = pathlib.Path(sys.argv[1]).resolve()
 dst = pathlib.Path(sys.argv[2]).resolve()
 
 if not (src / "src" / "dxvk").is_dir():
-    sys.exit(f"Missing dxvk-gplall source at {src}")
+    sys.exit(f"Missing dxvk-malibridge source at {src} (run tools/fetch_deps.sh)")
 
 if dst.exists():
     shutil.rmtree(dst)
