@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <wctype.h>
 #ifdef __ANDROID__
@@ -736,6 +737,45 @@ static mf_vid_t *mf_vid_open_fd(int fd, uint64_t total_bytes, void *reader_ptr)
             (double)dur_us / 1e6, (double)total_bytes / (1024.0 * 1024.0));
     AMediaFormat_delete(vfmt);
     return v;
+}
+
+/* DMC5 cutscenes are WMV (ASF), which Android's extractor cannot open. Play a user-converted
+ * H.264 copy from <gamedir>/movies/<wmv size in bytes>.mp4. When there is none yet, save the
+ * WMV there as <size>.wmv so it can be converted (ffmpeg in Termux). */
+static mf_vid_t *mf_vid_open_sidecar(int wmv_fd, uint64_t total, void *reader_ptr)
+{
+    char dir[1100], path[1200], part[1210];
+    snprintf(dir, sizeof dir, "%s/movies", w64_gamedir);
+    snprintf(path, sizeof path, "%s/%llu.mp4", dir, (unsigned long long)total);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        int fd = dup(fileno(f));
+        fclose(f);
+        off_t len = fd >= 0 ? lseek(fd, 0, SEEK_END) : -1;
+        mf_vid_t *v = NULL;
+        if (len > 0 && lseek(fd, 0, SEEK_SET) == 0) v = mf_vid_open_fd(fd, (uint64_t)len, reader_ptr);
+        if (v) { w64_log("[mf-codec] reader %p using %s", reader_ptr, path); return v; }
+        if (fd >= 0) close(fd);
+        w64_log("[mf-codec] reader %p cannot decode %s", reader_ptr, path);
+        return NULL;
+    }
+    mkdir(dir, 0775);
+    snprintf(path, sizeof path, "%s/%llu.wmv", dir, (unsigned long long)total);
+    if (access(path, F_OK) == 0 || lseek(wmv_fd, 0, SEEK_SET) != 0) return NULL;
+    snprintf(part, sizeof part, "%s.part", path);
+    FILE *out = fopen(part, "wb");
+    char *buf = (char *)malloc(262144);
+    uint64_t done = 0;
+    if (out && buf) {
+        ssize_t n;
+        while ((n = read(wmv_fd, buf, 262144)) > 0 && fwrite(buf, 1, (size_t)n, out) == (size_t)n)
+            done += (uint64_t)n;
+    }
+    free(buf);
+    int ok = out && fclose(out) == 0 && done == total && rename(part, path) == 0;
+    if (!ok) unlink(part);
+    w64_log("[mf-codec] reader %p %s %s for conversion", reader_ptr, ok ? "saved" : "could not save", path);
+    return NULL;
 }
 
 static mf_frame_buf_t *mf_vid_repack_nv12(const mf_vid_t *v, const uint8_t *src, size_t src_len)
@@ -1508,7 +1548,11 @@ static void mf_CreateSourceReader_(CPU *c)
                             isprint(hdr[4]) ? hdr[4] : '.', isprint(hdr[5]) ? hdr[5] : '.',
                             isprint(hdr[6]) ? hdr[6] : '.', isprint(hdr[7]) ? hdr[7] : '.');
                     sr->vid = mf_vid_open_fd(fd, total, sr);
-                    if (!sr->vid) close(fd);
+                    if (!sr->vid) {
+                        if (memcmp(hdr, "\x30\x26\xb2\x75", 4) == 0)
+                            sr->vid = mf_vid_open_sidecar(fd, total, sr);
+                        close(fd);
+                    }
                 } else {
                     w64_log("[mf-codec] reader %p: stream empty/short (%llu bytes), using shim fallback",
                             (void *)sr, (unsigned long long)total);

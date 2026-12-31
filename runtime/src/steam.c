@@ -265,6 +265,28 @@ static void method(CPU *c)
             char *dst = AP(1); int32_t cap = AI(2);
             if (dst && cap > 0) { snprintf(dst, (size_t)cap, "C:\\Users\\Player\\SteamData"); r = 1; }
         }
+        /* Methods with output parameters must write them even when they fail: the caller
+         * reads them without checking. DMC5 loops over the ticket length, so leaving it
+         * unset ran that loop over stack garbage and crashed (guest 0x14298e07b). */
+        else if (k == 9) { /* GetAvailableVoice(pcbCompressed, ...) -> k_EVoiceResultNoData */
+            if (A(1)) wr32(A(1), 0);
+            if (A(2)) wr32(A(2), 0);
+            r = 3;
+        }
+        else if (k == 10) { /* GetVoice(bWant, pDest, cbDest, nBytesWritten, ...) */
+            uint64_t written = w64_arg(c, 4);
+            if (written) wr32(written, 0);
+            r = 3;
+        }
+        else if (k == 11) { /* DecompressVoice(pIn, cbIn, pDest, cbDest, nBytesWritten, rate) */
+            uint64_t written = w64_arg(c, 5);
+            if (written) wr32(written, 0);
+            r = 3;
+        }
+        else if (k == 13 || k == 21) { /* GetAuthSessionTicket / GetEncryptedAppTicket(pTicket, cbMax, pcbTicket) */
+            if (A(3)) wr32(A(3), 0);
+            r = 0; /* k_HAuthTicketInvalid / false: no ticket offline */
+        }
         else if (k == 18) r = 0;
         else if (k == 23 || k == 24) r = 1;
     } else if (!strncmp(ifn, "SteamFriends", 12)) {
