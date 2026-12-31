@@ -19,6 +19,26 @@ Building the Android APK fetches and links the following open-source third-party
 - **License**: zlib/libpng License
 - **Usage**: Direct3D 11 & DXGI translation layer over Vulkan (with Android WSI in `gfx/dxvk/`).
 
+## DXVK 2.6.9 (GPLALL)
+- **Project**: <https://github.com/Digger1955/dxvk-gplall> (upstream <https://github.com/doitsujin/dxvk>), branch `GPLALL-master-2.6.9`
+- **License**: zlib/libpng License
+- **Usage**: Optional Direct3D 11 translation backend (Vulkan 1.3, GPL + async pipeline compilation), fetched by `tools/fetch_deps.sh`.
+
+## DXVK MaliBridge 3.2
+- **Project**: ASEbrahim's DXVK build from MaliBridge (<https://github.com/ASEbrahim/MaliBridge>), upstream <https://github.com/doitsujin/dxvk>, revision `f7895bd`
+- **License**: zlib/libpng License (with `dxbc-spirv`, MIT)
+- **Usage**: Optional Direct3D 11 translation backend tuned for Mali GPUs. No public git repository exists for this fork, so the pinned source tarball is vendored at `gfx/dxvk/dxvk-malibridge-3.2-f7895bd-src.tar.zst` (SHA-256 `66d5f84ac476d4dd42834fced17848e87ba0277e91b7dbe9cddfd0427a08a40f`) and extracted by `tools/fetch_deps.sh`.
+
+## MaliBridge Vulkan Layer
+- **Project**: <https://github.com/ASEbrahim/MaliBridge>, pinned revision `e1728682838d`
+- **License**: GPL-3.0
+- **Usage**: Optional Vulkan compatibility layer for Mali drivers (`libVkLayer_malibridge_compat.so`, built by `tools/build_malibridge_layer.sh`).
+
+## `bcn_layer`
+- **Project**: <https://github.com/leegao/bcn_layer>
+- **License**: MIT License
+- **Usage**: Optional Vulkan layer for BCn texture format emulation (built by `tools/build_bcn_layer.sh`).
+
 ## SDL3 (3.2.12)
 - **Project**: <https://github.com/libsdl-org/SDL>
 - **License**: zlib License
