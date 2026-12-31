@@ -899,6 +899,64 @@ replace("src/dxvk/dxvk_device_info.cpp",
 ''')
 replace("src/dxvk/dxvk_device_info.cpp", "#include", "#include <cstdlib>\n#include <cstring>\n#include")
 
+# 17. Stock Mali: keep shader modules alive. Without GPL, DXVK creates a module for every
+# pipeline compile and destroys it right after; Mali r44p1 aborts inside vkDestroyShaderModule.
+# Modules are reused by SPIR-V content, so memory grows only with unique shaders.
+_sh = "src/dxvk/dxvk_shader.cpp"
+replace(_sh, "#include <unordered_set>\n", """#include <unordered_set>
+#include <mutex>
+#include <string>
+""")
+replace(_sh, "  void DxvkShaderStageInfo::addStage(\n", """  static bool hpKeepShaderModules(const DxvkDevice* device) {
+    return device->properties().core.properties.vendorID == 0x13B5u;
+  }
+
+  static VkResult hpCachedShaderModule(
+    const Rc<vk::DeviceFn>&          vk,
+    const VkShaderModuleCreateInfo&  info,
+          VkShaderModule*            module) {
+    static std::mutex mutex;
+    static std::unordered_map<std::string, VkShaderModule> modules;
+
+    VkDevice device = vk->device();
+    std::string key(reinterpret_cast<const char*>(&device), sizeof(device));
+    key.append(reinterpret_cast<const char*>(info.pCode), info.codeSize);
+
+    std::lock_guard<std::mutex> lock(mutex);
+    auto entry = modules.find(key);
+
+    if (entry != modules.end()) {
+      *module = entry->second;
+      return VK_SUCCESS;
+    }
+
+    VkResult vr = vk->vkCreateShaderModule(device, &info, nullptr, module);
+
+    if (!vr)
+      modules.emplace(std::move(key), *module);
+
+    return vr;
+  }
+
+
+  void DxvkShaderStageInfo::addStage(
+""")
+replace(_sh, "      if (vk->vkCreateShaderModule(vk->device(), &moduleInfo, nullptr, &shaderModule))\n",
+        """      VkResult vr = hpKeepShaderModules(m_device)
+        ? hpCachedShaderModule(vk, moduleInfo, &shaderModule)
+        : vk->vkCreateShaderModule(vk->device(), &moduleInfo, nullptr, &shaderModule);
+
+      if (vr)
+""")
+replace(_sh, """  DxvkShaderStageInfo::~DxvkShaderStageInfo() {
+    auto vk = m_device->vkd();
+""", """  DxvkShaderStageInfo::~DxvkShaderStageInfo() {
+    if (hpKeepShaderModules(m_device))
+      return;
+
+    auto vk = m_device->vkd();
+""")
+
 # Record SHA256 of prepare_269.py for incremental builds
 sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()+b''.join(x.read_bytes() for x in sorted(pathlib.Path(__file__).resolve().parents[2].glob('patches/dxvk-gplall/*.patch')))).hexdigest()
 (dst / "PREPARE_269_SHA256").write_text(sha + "\n")
