@@ -52,7 +52,7 @@ No emulator, no streaming.
 
 - A PC copy of the game, already downloaded and patched.
 - A phone with a Vulkan-capable GPU; Adreno recommended.
-- Around 35 GB free for the game files plus JIT cache.
+- Around 45 GB free for the game files plus JIT cache.
 
 ## Setup
 
