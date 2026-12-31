@@ -986,16 +986,6 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     dmc5LoadCustomVulkanDriver(vk_tmp ? vk_tmp : w64_userdir);
 
     /* Dynamically load selected DXVK backend (1.9.2 or 2.6.9-gplall) with automatic fallback. */
-    /* Mali: the defaults above were tuned on Adreno. Relaxed UAV barriers let a draw read
-     * compute culling results before they are written, and the store-op/dependency shortcuts
-     * assume Adreno tiling; either can drop whole meshes for a frame. HP_MALI_STRICT=0 undoes. */
-    const char *strict_env = getenv("HP_MALI_STRICT");
-    int mali_strict = strstr(dmc5GetDetectedGpu(), "Mali") != NULL && !(strict_env && !strcmp(strict_env, "0"));
-    if (mali_strict) {
-        setenv("HP_DXVK_TBDR_OPT", "0", 1);
-        setenv("HP_DXVK_RP_OPT", "0", 1);
-        w64_log("[android] Mali: strict barriers (relaxedBarriers off, TBDR/RP shortcuts off)");
-    }
     const char *dxvk_req = getenv("DMC5_DXVK_BACKEND");
     if (hp_dxvk_load_backend(dxvk_req, w64_userdir, dmc5GetVulkanInstanceProcAddr()) != 0) {
         w64_log("[android] FATAL: failed to load any DXVK backend");
@@ -1034,7 +1024,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
                 "d3d11.relaxedBarriers = %s\n"
                 "d3d11.floatControls = False\n"
                 "dxgi.maxFrameLatency = %d\n",
-                (tbdr_safe || mali_strict) ? "False" : "True",
+                tbdr_safe ? "False" : "True",
                 frame_q);
             if (is_dxvk_269) {
                 fprintf(cf,

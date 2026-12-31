@@ -462,6 +462,12 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
     selectVulkanDriver(tempDir);
 #ifdef DMC5_ADRENOTOOLS
     if (!g_vk_gipa && systemLacksBc()) {
+        /* DMC5 flicker on Mali: the game compacts its draw lists assuming 32-wide subgroups, Mali
+         * runs 16. MaliBridge's DMC5 preset is keyed to its Steam app id, which it never learns
+         * here (and its tested row is G925 only), so set the same switches directly. */
+        setenv("VKBRIDGE_SHARED_BARRIER", "2", 0);
+        setenv("VKBRIDGE_SHARED_BARRIER_ONLY", "lockstep", 0);
+        setenv("VKBRIDGE_SHARED_BARRIER_LOCKSTEP", "all", 0);
         setenv("BCN_TRANSCODE_TO_ASTC", "0", 1);
         /* Decode through a staging buffer: direct image-view writes need STORAGE
          * on sRGB images, which Vulkan does not allow without extra flags. */
