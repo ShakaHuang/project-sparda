@@ -482,6 +482,14 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
         setenv("VKBRIDGE_SHARED_BARRIER", "2", 0);
         setenv("VKBRIDGE_SHARED_BARRIER_ONLY", "lockstep", 0);
         setenv("VKBRIDGE_SHARED_BARRIER_LOCKSTEP", "all", 0);
+        /* PanVK reports MESA_PANVK, so MaliBridge leaves Arm's SPIR-V fixes off;
+         * flicker is gone on the stock driver where they are on, so force the
+         * same set here. */
+        setenv("VKBRIDGE_SPIRV_FIX", "1", 0);
+        setenv("VKBRIDGE_SHL_BARRIER", "1", 0);
+        setenv("VKBRIDGE_WG_INIT", "1", 0);
+        setenv("VKBRIDGE_WG_ZERO", "1", 0);
+        setenv("VKBRIDGE_YCBCR_SWAP", "1", 0);
         setenv("BCN_TRANSCODE_TO_ASTC", "0", 1);
         /* Decode through a staging buffer: direct image-view writes need STORAGE
          * on sRGB images, which Vulkan does not allow without extra flags. */
