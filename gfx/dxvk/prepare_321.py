@@ -555,6 +555,33 @@ replace("src/dxvk/dxvk_device_info.cpp",
 ''')
 replace("src/dxvk/dxvk_device_info.cpp", "#include", "#include <cstdlib>\n#include <cstring>\n#include")
 
+
+# 17. mb_translator_id.h: upstream generates it via meson; hash the patched
+# translator files in dst (meson files only exist in src) + dxbc-spirv tree.
+import importlib.util
+_spec = importlib.util.spec_from_file_location(
+    "mb_translator_id", dst / "src/dxvk/mb_translator_id.py")
+_mb = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mb)
+_h = hashlib.sha256(); _h.update(_mb.FORMAT.encode())
+for _cfg in ("clang", "ndk", "release", "true",
+             "DXVK_NATIVE DXVK_PLATFORM_LINUX DXVK_WSI_HP NOMINMAX "
+             "HP_DXVK_PLUGIN=1 HP_DXVK_VER_321=1 VK_USE_PLATFORM_ANDROID_KHR "
+             "-O3 -march=armv8.2-a+dotprod+fp16"):
+    _h.update(b"\0cfg\0" + _cfg.encode())
+for _rel in _mb.DXVK_FILES:
+    _path = (src if _rel.startswith("meson") else dst) / _rel
+    if not _path.is_file():
+        sys.exit(f"prepare_321.py: translator file missing: {_rel}")
+    _h.update(b"\0" + _rel.encode() + b"\0"); _h.update(_path.read_bytes())
+for _path in sorted((dst / "dxbc-spirv").rglob("*")):
+    if _path.is_file():
+        _rel = "subprojects/dxbc-spirv/" + _path.relative_to(dst / "dxbc-spirv").as_posix()
+        _h.update(b"\0" + _rel.encode() + b"\0"); _h.update(_path.read_bytes())
+_id = f"{_mb.FORMAT}-{_h.hexdigest()[:16]}"
+(dst / "generated/mb_translator_id.h").write_text(
+    f'#pragma once\n#define MB_DXVK_TRANSLATOR_ID "{_id}"\n')
+print(f"[dxvk-321] translator id {_id}")
+
 # Record SHA256 of prepare_321.py for incremental builds
 sha = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
 (dst / "PREPARE_321_SHA256").write_text(sha + "\n")
