@@ -844,7 +844,9 @@ static void hp_plugin_save_pipeline_cache(void) {
     if (hp_dxvk_save_pipeline_cache) hp_dxvk_save_pipeline_cache();
 }
 static const hp_dxvk_backend_t g_hp_backend = {
-#ifdef HP_DXVK_VER_269
+#if defined(HP_DXVK_VER_321)
+    "3.2.1-malibridge",
+#elif defined(HP_DXVK_VER_269)
     "2.6.9-gplall",
 #else
     "1.9.2",
