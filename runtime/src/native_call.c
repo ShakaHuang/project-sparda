@@ -158,19 +158,24 @@ int hp_dxvk_load_backend(const char *ver, const char *userdir, void *vk_gipa)
     if (g_dxvk) return 0;
     int want_321 = (ver && (ver[0] == '3' || strstr(ver, "mali") || strstr(ver, "321")));
     int want_269 = (ver && (ver[0] == '2' || strstr(ver, "gpl") || strstr(ver, "269")));
-    const char *first = want_321 ? "libhp_dxvk_321.so" : want_269 ? "libhp_dxvk_269.so" : "libhp_dxvk_192.so";
-    const char *fallback = want_321 ? "libhp_dxvk_269.so" : want_269 ? "libhp_dxvk_192.so" : NULL;
+    const char *chain[3];
+    int nchain = 0;
+    if (want_321) chain[nchain++] = "libhp_dxvk_321.so";
+    if (want_321 || want_269) chain[nchain++] = "libhp_dxvk_269.so";
+    chain[nchain++] = "libhp_dxvk_192.so";
 
-    g_dxvk_dl = dlopen(first, RTLD_NOW | RTLD_LOCAL);
-    if (!g_dxvk_dl) {
-        w64_log("[dxvk-loader] failed to load %s: %s", first, dlerror());
-        if (fallback) {
-            w64_log("[dxvk-loader] falling back to %s", fallback);
-            g_dxvk_dl = dlopen(fallback, RTLD_NOW | RTLD_LOCAL);
+    const char *last_err = "unknown";
+    for (int i = 0; i < nchain && !g_dxvk_dl; i++) {
+        g_dxvk_dl = dlopen(chain[i], RTLD_NOW | RTLD_LOCAL);
+        if (!g_dxvk_dl) {
+            last_err = dlerror();
+            w64_log("[dxvk-loader] failed to load %s: %s", chain[i], last_err);
         }
+        else if (i > 0)
+            w64_log("[dxvk-loader] fell back to %s", chain[i]);
     }
     if (!g_dxvk_dl) {
-        w64_log("[dxvk-loader] FATAL: no DXVK backend available (%s)", dlerror());
+        w64_log("[dxvk-loader] FATAL: no DXVK backend available (%s)", last_err);
         return -1;
     }
     hp_dxvk_get_backend_fn get_fn = (hp_dxvk_get_backend_fn)dlsym(g_dxvk_dl, "hp_dxvk_get_backend");
