@@ -76,6 +76,15 @@ public class PadView extends View {
     private boolean drawerOpen;
     private boolean editMode;
     private boolean showFpsOverlay;
+    private Runnable menuOpener;
+    void setMenuOpener(Runnable r) { menuOpener = r; }
+    void openDrawer() { drawerOpen = true; removeCallbacks(fpsTicker); postDelayed(fpsTicker, 250); invalidate(); }
+    void setFpsOverlay(boolean on) {
+        showFpsOverlay = on;
+        removeCallbacks(fpsTicker);
+        if (on) postDelayed(fpsTicker, 250);
+        invalidate();
+    }
     private float touchOpacity = 0.75f;
     private float touchScale = 1.0f;
     private float mouseSens = 1.0f;
@@ -170,7 +179,7 @@ public class PadView extends View {
         touchScale = prefs.getFloat(Launcher.PREF_TOUCH_SCALE, 1.0f);
         mouseSens = prefs.getFloat(Launcher.PREF_MOUSE_SENS, 1.0f);
         rumbleMode = prefs.getInt(Launcher.PREF_RUMBLE, 3);
-        showFpsOverlay = prefs.getBoolean(PREF_FPS_OVERLAY, prefs.getBoolean(Launcher.PREF_FPS_HUD, false));
+        showFpsOverlay = prefs.getBoolean(Launcher.PREF_FPS_HUD, false);
         loadLayout();
 
         stroke.setStyle(Paint.Style.STROKE);
@@ -363,10 +372,14 @@ public class PadView extends View {
         /* Top-right buttons: [⚙] [Pad] */
         fill.setColor(drawerOpen ? Color.argb(190, 218, 56, 58) : Color.argb(105, 0, 0, 0));
         stroke.setColor(Color.argb(180, 255, 255, 255));
-        cv.drawRoundRect(gearBtn, 12, 12, fill);
-        cv.drawRoundRect(gearBtn, 12, 12, stroke);
-        smallText.setColor(Color.argb(235, 255, 255, 255));
-        cv.drawText("⚙", gearBtn.centerX(), gearBtn.centerY() + smallText.getTextSize() / 3f, smallText);
+        if (prefs.getBoolean("corner_btn", true)) {
+            float cx = gearBtn.centerX(), cy = gearBtn.centerY(), r = gearBtn.height() * 0.34f;
+            cv.save(); cv.rotate(45, cx, cy);
+            cv.drawRect(cx - r, cy - r, cx + r, cy + r, stroke);
+            int old = fill.getColor(); fill.setColor(0xCCB3132A);
+            cv.drawRect(cx - r * 0.45f, cy - r * 0.45f, cx + r * 0.45f, cy + r * 0.45f, fill);
+            fill.setColor(old); cv.restore();
+        }
 
         fill.setColor(Color.argb(105, 0, 0, 0));
         cv.drawRoundRect(toggle, 12, 12, fill);
@@ -519,7 +532,7 @@ public class PadView extends View {
                 break;
             case 6: /* FPS Overlay */
                 showFpsOverlay = !showFpsOverlay;
-                prefs.edit().putBoolean(PREF_FPS_OVERLAY, showFpsOverlay).apply();
+                prefs.edit().putBoolean(Launcher.PREF_FPS_HUD, showFpsOverlay).apply();
                 removeCallbacks(fpsTicker);
                 if (showFpsOverlay) postDelayed(fpsTicker, 250);
                 break;
@@ -530,7 +543,7 @@ public class PadView extends View {
     }
 
     private int hit(float x, float y) {
-        if (gearBtn.contains(x, y)) return -5;
+        if (gearBtn.contains(x, y) && (drawerOpen || prefs.getBoolean("corner_btn", true))) return -5;
         if (toggle.contains(x, y)) return -3;
         if (!shown && !editMode) return -2;
         float dx = x - stickCx, dy = y - stickCy;
@@ -633,7 +646,9 @@ public class PadView extends View {
         if (isMouseEvent(e)) {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
-                if (gearBtn.contains(e.getX(), e.getY())) {
+                if (gearBtn.contains(e.getX(), e.getY())
+                        && (drawerOpen || prefs.getBoolean("corner_btn", true))) {
+                    if (!drawerOpen && menuOpener != null) { menuOpener.run(); return true; }
                     drawerOpen = !drawerOpen;
                     if (drawerOpen) { removeCallbacks(fpsTicker); postDelayed(fpsTicker, 250); }
                     invalidate();
@@ -689,7 +704,8 @@ public class PadView extends View {
                     invalidate();
                     return true;
                 }
-                if (gearBtn.contains(tx, ty)) {
+                if (gearBtn.contains(tx, ty) && prefs.getBoolean("corner_btn", true)) {
+                    if (menuOpener != null) { menuOpener.run(); return true; }
                     drawerOpen = true;
                     dragTarget = -99;
                     saveLayout();

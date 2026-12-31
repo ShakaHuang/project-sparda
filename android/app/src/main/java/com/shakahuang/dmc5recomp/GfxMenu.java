@@ -64,29 +64,8 @@ final class GfxMenu {
     }
 
     private View row(final int i) {
-        LinearLayout r = new LinearLayout(a);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(20), dp(11), dp(20), dp(11));
-        r.setBackground(Dmc5Ui.control(a));
-        r.setMinimumHeight(dp(52));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, 0);
-        r.setLayoutParams(lp);
-
-        TextView label = new TextView(a);
-        label.setText((String) OPTS[i][1]);
-        label.setTextColor(a.getColor(R.color.dmc_bone));
-        Dmc5Ui.type(label, 15, true, 0.08f);
-        r.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView val = new TextView(a);
-        val.setTextColor(a.getColor(R.color.dmc_bone));
-        Dmc5Ui.type(val, 13, true, 0.08f);
-        val.setGravity(Gravity.END);
-        r.addView(val);
-        valueViews[i] = val;
+        Dmc5Ui.Row r = new Dmc5Ui.Row(a);
+        r.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         rows[i] = r;
         r.setOnClickListener(v -> cycle(i));
         return r;
@@ -132,9 +111,7 @@ final class GfxMenu {
             int cur = p.getInt("gfx_" + key, -1);
             String text = "Preset";
             for (int j = 0; j < vals.length; j++) if (vals[j] == cur) text = names[j];
-            valueViews[i].setText(text + "  \u203A");
-            rows[i].setActivated(!"Preset".equals(text));
-            valueViews[i].setTextColor(a.getColor("Preset".equals(text) ? R.color.dmc_ash : R.color.dmc_bone));
+            ((android.widget.Button) rows[i]).setText(OPTS[i][1] + ": " + text);
         }
     }
 }

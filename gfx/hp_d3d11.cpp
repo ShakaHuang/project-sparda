@@ -701,9 +701,23 @@ static void pace_frame_if_capped() {
         }
         if (cap > 0) w64_log("[dxgi] frame pacer active: %d fps (%.2f ms)", cap, 1000.0 / cap);
     }
-    if (cap <= 0) return;
+    static int *live = nullptr;
+    if (!live) {
+        const char* c = getenv("HP_LIVE_CTL");
+        void* ptr = nullptr;
+        if (c && sscanf(c, "%p", &ptr) == 1) live = static_cast<int*>(ptr);
+    }
+    int now_cap = cap;
+    if (live) {
+        while (__atomic_load_n(&live[2], __ATOMIC_RELAXED)) { /* overlay open: hold the frame */
+            struct timespec ts = { 0, 10000000 };
+            nanosleep(&ts, nullptr);
+        }
+        now_cap = __atomic_load_n(&live[1], __ATOMIC_RELAXED) ? __atomic_load_n(&live[0], __ATOMIC_RELAXED) : 0;
+    }
+    if (now_cap <= 0) return;
     static uint64_t next_ns = 0;
-    const uint64_t period_ns = 1000000000ull / (uint64_t)cap;
+    const uint64_t period_ns = 1000000000ull / (uint64_t)now_cap;
     uint64_t now = mono_ns();
     if (next_ns == 0 || now > next_ns + period_ns) {
         next_ns = now + period_ns;

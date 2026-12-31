@@ -73,7 +73,7 @@ public class Launcher extends Activity {
     private TextView crumb, heading, blurb;
     private LinearLayout info;
 
-    private static final String[] PAGE_TITLES = {"Play", "Display", "Graphics Driver", "Frame Generation", "Settings", "Session Log"};
+    private static final String[] PAGE_TITLES = {"Data game", "Grafis", "Driver", "Frame generation", "Sistem", "Log"};
     private static final String[] PAGE_BLURBS = {
             "Use your own copy of the game. Pick its folder, then press Play.",
             "Resolution, frame rate and graphics options.",
@@ -99,54 +99,59 @@ public class Launcher extends Activity {
         return v;
     }
 
-    /** Header with tabs, a two-column body and a footer with the status line and Play. */
+    private interface Back { boolean go(); }
+    private Back backToHome;
+
+    @Override public void onBackPressed() {
+        if (backToHome == null || !backToHome.go()) super.onBackPressed();
+    }
+
+    private void grow(android.view.ViewGroup menu) {
+        for (int i = 0; i < menu.getChildCount(); i++) {
+            View v = menu.getChildAt(i);
+            if (!(v instanceof Button)) continue;
+            boolean on = v.isSelected();
+            v.setPivotX(0);
+            v.animate().translationX(on ? dp(20) : 0).scaleX(on ? 1.15f : 1f).scaleY(on ? 1.15f : 1f).setDuration(160).start();
+        }
+    }
+
+    /** Main-menu entry: dim until focused, then it slides right and grows over a crimson slash. */
+    private Button menuItem(String name, View.OnClickListener l, Button b) {
+        b.setText(name);
+        b.setAllCaps(false);
+        b.setTypeface(Dmc5Ui.font(this, false));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        b.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+        b.setPadding(dp(16), 0, 0, 0);
+        b.setStateListAnimator(null);
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        GradientDrawable red = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFA4101F, 0x00A4101F});
+        bg.addState(new int[]{android.R.attr.state_pressed}, red);
+        bg.addState(new int[]{android.R.attr.state_focused}, red);
+        bg.addState(new int[]{android.R.attr.state_selected}, red);
+        b.setBackground(bg);
+        b.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {android.R.attr.state_selected}, {}},
+                new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF8A8488}));
+        b.setOnClickListener(v -> { Dmc5Ui.select(v); grow((android.view.ViewGroup) v.getParent()); l.onClick(v); });
+        b.setOnFocusChangeListener((v, f) -> { if (f) { Dmc5Ui.select(v); grow((android.view.ViewGroup) v.getParent()); } });
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(300), dp(38)));
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding(dp(16), 0, 0, 0);
+        b.setIncludeFontPadding(false);
+        return b;
+    }
+
     private void assemble(String[] menuNames, LinearLayout playRow, View[] credits) {
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(android.view.Gravity.BOTTOM);
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        crumb = text(12, true, 0.12f, R.color.dmc_crimson);
-        heading = text(26, true, 0.06f, R.color.dmc_bone);
-        heading.setSingleLine(true);
-        titles.addView(crumb);
-        titles.addView(heading);
-        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
-        for (Button m : menuBtns) {
-            detach(m);
-            m.setBackground(Dmc5Ui.tab(this));
-            m.setStateListAnimator(null);
-            m.setTextColor(new android.content.res.ColorStateList(
-                    new int[][]{{android.R.attr.state_selected}, {}},
-                    new int[]{getColor(R.color.dmc_bone), getColor(R.color.dmc_ash)}));
-            Dmc5Ui.type(m, 12, true, 0.04f);
-            m.setGravity(android.view.Gravity.CENTER);
-            m.setPadding(0, 0, 0, 0);
-            m.setSingleLine(true);
-            header.addView(m, new LinearLayout.LayoutParams(dp(82), dp(48)));
-        }
-
-        info = new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(0, dp(8), dp(24), 0);
+        crumb = new TextView(this);       /* showPage() still writes these; they are not shown */
         blurb = new TextView(this);
-        blurb.setTextColor(getColor(R.color.dmc_bone));
-        blurb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        blurb.setPadding(0, 0, 0, dp(16));
-        info.addView(blurb);
-        for (View v : credits) {
-            detach(v);
-            v.setPadding(0, dp(4), 0, dp(4));
-            info.addView(v);
-        }
-        ((TextView) credits[0]).setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-
+        info = new LinearLayout(this);
+        heading = text(34, false, 0.04f, R.color.dmc_bone);
+        heading.setTypeface(Dmc5Ui.font(this, true));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable box = new GradientDrawable();
-        box.setColor(getColor(R.color.dmc_panel));
-        box.setStroke(dp(1), getColor(R.color.dmc_line));
-        list.setBackground(box);
-        list.setPadding(dp(1), dp(1), dp(1), dp(1));
         detach(permBtn);
         detach(chooseBtn);
         pages[0].addView(permBtn, 0, new LinearLayout.LayoutParams(-1, dp(52)));
@@ -161,45 +166,80 @@ public class Launcher extends Activity {
             stackRows(page);
             list.addView(page, new LinearLayout.LayoutParams(-1, -2));
         }
-        ScrollView sv = new ScrollView(this);
+        final ScrollView sv = new ScrollView(this);
         sv.addView(list);
+        final LinearLayout settings = new LinearLayout(this);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        settings.addView(heading);
+        settings.addView(sv, new LinearLayout.LayoutParams(dp(480), 0, 1f));
+        settings.setVisibility(View.GONE);
 
-        LinearLayout body = new LinearLayout(this);
-        ScrollView infoSv = new ScrollView(this);
-        infoSv.addView(info);
-        body.addView(infoSv, new LinearLayout.LayoutParams(0, -1, 0.34f));
-        body.addView(sv, new LinearLayout.LayoutParams(0, -1, 0.66f));
+        final LinearLayout home = new LinearLayout(this);
+        home.setOrientation(LinearLayout.VERTICAL);
+        home.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        java.io.File logo = new java.io.File(getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_GAME_DIR, "/storage/emulated/0/DMC5"), "logo.png");
+        android.graphics.Bitmap mark = logo.isFile() ? android.graphics.BitmapFactory.decodeFile(logo.getPath()) : null;
+        if (mark != null) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageBitmap(mark);
+            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+            home.addView(iv, new LinearLayout.LayoutParams(dp(300), dp(80)));
+        } else {
+            TextView title = text(34, false, 0.02f, R.color.dmc_bone);
+            title.setTypeface(Dmc5Ui.font(this, true));
+            title.setText("Devil May Cry 5");
+            home.addView(title);
+        }
+        final Runnable goHome = () -> {
+            settings.setVisibility(View.GONE);
+            home.setVisibility(View.VISIBLE);
+            home.setAlpha(0f);
+            home.animate().alpha(1f).setDuration(220).start();
+        };
+        detach(play);
+        home.addView(menuItem("Mulai", v -> startGame(), play));
+        for (int i = 0; i < menuBtns.length; i++) {
+            final int idx = i;
+            Button m = menuBtns[i];
+            detach(m);
+            if (android.os.Build.VERSION.SDK_INT >= 26) m.setTooltipText(PAGE_BLURBS[i]);
+            home.addView(menuItem(menuNames[i], v -> {
+                home.setVisibility(View.GONE);
+                settings.setVisibility(View.VISIBLE);
+                showPage(idx);
+            }, m));
+        }
+        home.addView(menuItem("Keluar", v -> finish(), new Button(this)));
+        for (int i = 0; i < home.getChildCount(); i++)
+            if (home.getChildAt(i) instanceof Button) { home.getChildAt(i).setSelected(true); break; }
+        grow(home);
+        Dmc5Ui.Row backRow = new Dmc5Ui.Row(this);
+        backRow.setText("Kembali");
+        backRow.setOnClickListener(v -> goHome.run());
+        settings.addView(backRow, new LinearLayout.LayoutParams(dp(200), dp(44)));
+        backToHome = () -> { if (settings.getVisibility() != View.VISIBLE) return false; goHome.run(); return true; };
 
         detach(status);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        status.setPadding(0, 0, dp(16), 0);
-        status.setMaxLines(3);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        status.setTextColor(getColor(R.color.dmc_ash));
         status.setMovementMethod(new android.text.method.ScrollingMovementMethod());
-        LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
         cancelBtn.setBackground(Dmc5Ui.control(this));
         cancelBtn.setTextColor(getColor(R.color.dmc_bone));
-        footer.addView(cancelBtn, new LinearLayout.LayoutParams(-2, dp(52)));
-        play.setBackground(Dmc5Ui.primary(this));
-        play.setStateListAnimator(null);
-        play.setTextColor(Dmc5Ui.text(this));
-        Dmc5Ui.type(play, 20, true, 0.24f);
-        footer.addView(play, new LinearLayout.LayoutParams(dp(220), dp(52)));
-
+        detach(bar);
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setPadding(dp(28), dp(14), dp(28), dp(10));
-        shell.addView(header, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        bodyLp.setMargins(0, dp(12), 0, dp(8));
-        shell.addView(body, bodyLp);
-        detach(bar);
-        shell.addView(bar, new LinearLayout.LayoutParams(-1, dp(6)));
-        shell.addView(hairline(), new LinearLayout.LayoutParams(-1, dp(1)));
-        LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
-        footLp.topMargin = dp(8);
-        shell.addView(footer, footLp);
+        shell.setPadding(dp(48), dp(16), dp(28), dp(8));
+        android.widget.FrameLayout body = new android.widget.FrameLayout(this);
+        body.addView(home, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        body.addView(settings, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        shell.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+        shell.addView(bar, new LinearLayout.LayoutParams(-1, dp(3)));
+        detach(cancelBtn);
+        LinearLayout footer = new LinearLayout(this);
+        footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
+        footer.addView(cancelBtn, new LinearLayout.LayoutParams(-2, dp(40)));
+        status.setMaxLines(2);
+        shell.addView(footer);
 
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         bgView = new android.widget.ImageView(this);
@@ -207,7 +247,8 @@ public class Launcher extends Activity {
         bgView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         root.addView(bgView, new android.widget.FrameLayout.LayoutParams(-1, -1));
         View shade = new View(this);
-        shade.setBackgroundColor((getColor(R.color.dmc_ink) & 0x00FFFFFF) | 0xC8000000);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xEE0A090B, 0xB00A090B, 0x100A090B}));
         root.addView(shade, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.addView(shell, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -849,7 +890,7 @@ public class Launcher extends Activity {
         Dmc5Ui.tint(bar);
         col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)));
 
-        String[] menuNames = {"PLAY", "DISPLAY", "DRIVER", "FRAMEGEN", "SETTINGS", "LOG"};
+        String[] menuNames = {"Data game", "Grafis", "Driver", "Frame generation", "Sistem", "Log"};
         pages = new LinearLayout[menuNames.length];
         menuBtns = new Button[menuNames.length];
         LinearLayout menuRow = new LinearLayout(this);

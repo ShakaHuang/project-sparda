@@ -130,6 +130,8 @@ public class Dmc5Activity extends SDLActivity {
             String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
             int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
             nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
+            nativeSetenv("HP_SYNC_INTERVAL", prefs.getBoolean("vsync", false) ? "1" : "0");
+            nativeSetLive(fpsCap, prefs.getBoolean("frame_pacing", true), false, prefs.getInt("volume", 100) / 100f);
             int[] panel = Launcher.panelSize(this);
             int[] view = RenderRes.viewSize(aspectMode, panel[0], panel[1]);
             int[] rs = RenderRes.renderSize(resMode, aspectMode, panel[0], panel[1]);
@@ -187,6 +189,8 @@ public class Dmc5Activity extends SDLActivity {
             mLayout.addView(padView,
                     new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             mSurface.requestFocus();
+            overlay = new GameOverlay(this, mLayout, padView);
+            padView.setMenuOpener(() -> overlay.open());
             showLoading();
         }
 
@@ -330,23 +334,28 @@ public class Dmc5Activity extends SDLActivity {
         ov.addView(bg, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         android.widget.TextView tv = new android.widget.TextView(this);
-        tv.setId(android.view.View.generateViewId());
         tv.setTextColor(getColor(R.color.dmc_bone));
-        Dmc5Ui.type(tv, 15, true, 0.2f);
-        tv.setGravity(android.view.Gravity.CENTER);
+        tv.setTypeface(Dmc5Ui.font(this, true));
+        tv.setTextSize(22);
+        tv.setText("Preparing shaders");
         tv.setShadowLayer(6f, 0f, 2f, getColor(R.color.dmc_ink));
-        RelativeLayout.LayoutParams tlp = new RelativeLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-        tlp.bottomMargin = 48;
-        ov.addView(tv, tlp);
-        android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
-        Dmc5Ui.tint(pb);
+        tv.setId(android.view.View.generateViewId());
+        /* left-to-right line; real progress is unknown, so it eases towards 95% until frames arrive */
+        final android.view.View line = new android.view.View(this);
+        line.setBackgroundColor(0xFFE0263A);
+        line.setPivotX(0f);
+        line.setScaleX(0f);
+        int m = (int) Dmc5Ui.px(this, 48);
         RelativeLayout.LayoutParams plp = new RelativeLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        plp.addRule(RelativeLayout.CENTER_HORIZONTAL);
-        plp.addRule(RelativeLayout.ABOVE, tv.getId());
-        ov.addView(pb, plp);
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) Dmc5Ui.px(this, 4));
+        plp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        plp.setMargins(m, 0, m, m / 2);
+        line.setId(android.view.View.generateViewId());
+        ov.addView(line, plp);
+        RelativeLayout.LayoutParams tlp = new RelativeLayout.LayoutParams(-2, -2);
+        tlp.addRule(RelativeLayout.ABOVE, line.getId());
+        tlp.setMargins(m, 0, 0, m / 4);
+        ov.addView(tv, tlp);
         ov.setClickable(true);
         mLayout.addView(ov, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -360,14 +369,15 @@ public class Dmc5Activity extends SDLActivity {
                 int fps10 = 0;
                 try { fps10 = nativeGetFpsTenths(); } catch (Throwable ignored) { }
                 if (fps10 > 0 || sec > 180) {
+                    line.animate().scaleX(1f).setDuration(250).start();
                     android.view.View v = loadingOverlay;
                     loadingOverlay = null;
-                    v.animate().alpha(0f).setDuration(400).withEndAction(() -> {
+                    v.animate().alpha(0f).setStartDelay(250).setDuration(400).withEndAction(() -> {
                         if (mLayout != null) mLayout.removeView(v);
                     }).start();
                     return;
                 }
-                tv.setText("Loading... " + sec + "s\nFirst boot can take a while, please wait");
+                line.animate().scaleX((float) (0.95 * (1 - Math.exp(-sec / 30.0)))).setDuration(500).start();
                 h.postDelayed(this, 500);
             }
         }, 500);
@@ -375,6 +385,15 @@ public class Dmc5Activity extends SDLActivity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int kc = event.getKeyCode();
+        if (overlay != null && overlay.isOpen()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && (kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_BUTTON_B)) overlay.close();
+            else if (kc != KeyEvent.KEYCODE_BACK && kc != KeyEvent.KEYCODE_BUTTON_B) overlay.key(event);
+            return true;
+        }
+        if (kc == KeyEvent.KEYCODE_BACK && overlay != null) {
+            if (event.getAction() == KeyEvent.ACTION_UP) overlay.open();
+            return true;
+        }
         if (kc == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) nativeKey(0x1B /* VK_ESCAPE */, true);
             else if (event.getAction() == KeyEvent.ACTION_UP) nativeKey(0x1B /* VK_ESCAPE */, false);
@@ -391,6 +410,10 @@ public class Dmc5Activity extends SDLActivity {
         return super.dispatchKeyEvent(event);
     }
 
+    private GameOverlay overlay;
+
+    static native void nativeSetLive(int fpsCap, boolean pacing, boolean paused, float volume);
+
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && mSurface != null) {
@@ -402,6 +425,7 @@ public class Dmc5Activity extends SDLActivity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (overlay != null && overlay.isOpen()) return true;   /* sticks must not reach the game */
         int src = event.getSource();
         if ((src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 || (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
@@ -417,6 +441,7 @@ public class Dmc5Activity extends SDLActivity {
     }
 
     @Override protected void onPause() {
+        if (overlay != null) overlay.close();
         Vibrator v = sVibrator;
         if (v != null) { try { v.cancel(); } catch (Throwable ignored) { } }
         super.onPause();

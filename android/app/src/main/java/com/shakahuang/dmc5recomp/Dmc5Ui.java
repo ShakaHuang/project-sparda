@@ -26,10 +26,10 @@ final class Dmc5Ui {
     static float px(Context c, float dp) { return dp * c.getResources().getDisplayMetrics().density; }
 
     static void type(TextView t, float sp, boolean bold, float spacing) {
-        t.setTypeface(Typeface.create("sans-serif-condensed", bold ? Typeface.BOLD : Typeface.NORMAL));
+        t.setTypeface(font(t.getContext(), false));
         t.setTextSize(sp);
         t.setLetterSpacing(spacing);
-        t.setAllCaps(true);
+        t.setAllCaps(false);
     }
 
     /** Rectangle with the top-left and bottom-right corners cut off. */
@@ -148,39 +148,109 @@ final class Dmc5Ui {
     }
 
     /** A settings row: "Label: value" drawn as label on the left, value on the right. */
+    private static Typeface serif, sans;
+    static Typeface font(Context c, boolean title) {
+        if (serif == null) {
+            serif = android.os.Build.VERSION.SDK_INT >= 26
+                    ? new Typeface.Builder(c.getAssets(), "fonts/cormorant.ttf").setFontVariationSettings("'wght' 600").build()
+                    : Typeface.createFromAsset(c.getAssets(), "fonts/cormorant.ttf");
+            sans = Typeface.createFromAsset(c.getAssets(), "fonts/barlow.ttf");
+        }
+        return title ? serif : sans;
+    }
+
+    /** Keeps one highlighted entry among siblings, so the selection stays visible on touch. */
+    static void select(android.view.View v) {
+        if (v.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v.getParent();
+            for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).setSelected(false);
+        }
+        v.setSelected(true);
+    }
+
+    /** "Name: value" drawn as  name   < value >. Tap the left half of the value, swipe right-to-left
+     *  or press D-pad left to go back; anything else goes forward. */
     static final class Row extends android.widget.Button {
         private final android.text.TextPaint p = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
-
+        private final Path slash = new Path();
+        private float downX;
+        private boolean back;
         Row(Context c) {
             super(c);
-            setBackground(control(c));
+            setBackground(null);
             setStateListAnimator(null);
-            setMinHeight((int) px(c, 52));
+            setMinHeight((int) px(c, 44));
+            setFocusable(true);
         }
+        private boolean hasValue() { return getText().toString().contains(": "); }
 
+        /* Every setting is a forward-only cycle: "back" walks forward until just before the start. */
+        private void stepBack() {
+            String start = getText().toString(), prev = start;
+            for (int i = 0; i < 32; i++) {
+                super.performClick();
+                String now = getText().toString();
+                if (now.equals(start)) break;
+                prev = now;
+            }
+            for (int i = 0; i < 32 && !getText().toString().equals(prev); i++) super.performClick();
+        }
+        @Override public boolean performClick() {
+            if (back && hasValue()) { back = false; stepBack(); return true; }
+            back = false;
+            return super.performClick();
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                downX = e.getX();
+                select(this);
+            }
+            if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+                float dx = e.getX() - downX;
+                back = Math.abs(dx) > px(getContext(), 32) ? dx < 0
+                        : e.getX() > getWidth() * 0.6f && e.getX() < getWidth() * 0.8f;
+            }
+            return super.onTouchEvent(e);
+        }
+        @Override public boolean onKeyDown(int code, android.view.KeyEvent e) {
+            if (hasValue() && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                back = code == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
+                performClick();
+                return true;
+            }
+            return super.onKeyDown(code, e);
+        }
+        @Override protected void drawableStateChanged() { super.drawableStateChanged(); invalidate(); }
         @Override protected void onDraw(Canvas canvas) {
             Context c = getContext();
             String s = getText().toString();
             int cut = s.indexOf(": ");
-            String label = (cut < 0 ? s : s.substring(0, cut)).toUpperCase(java.util.Locale.ROOT);
-            String value = cut < 0 ? "\u203A" : s.substring(cut + 2) + "  \u203A";
-            float pad = px(c, 20), w = getWidth();
-            p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-            p.setTextSize(px(c, 15) * c.getResources().getConfiguration().fontScale);
-            p.setLetterSpacing(0.08f);
-            p.setColor(color(c, isEnabled() ? R.color.dmc_bone : R.color.dmc_ash));
-            float base = getHeight() / 2f - (p.ascent() + p.descent()) / 2f;
-            CharSequence l = android.text.TextUtils.ellipsize(label, p, w * 0.6f - pad, android.text.TextUtils.TruncateAt.END);
-            canvas.drawText(l, 0, l.length(), pad, base, p);
-            p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.NORMAL));
-            p.setLetterSpacing(0f);
-            p.setColor(color(c, R.color.dmc_ash));
-            CharSequence v = android.text.TextUtils.ellipsize(value, p, w * 0.4f - pad, android.text.TextUtils.TruncateAt.MIDDLE);
-            canvas.drawText(v, 0, v.length(), w - pad - p.measureText(v, 0, v.length()), base, p);
+            String label = cut < 0 ? s : s.substring(0, cut);
+            float w = getWidth(), h = getHeight(), pad = px(c, 22);
+            boolean on = isSelected() || isFocused() || isPressed();
+            p.setShader(null);
+            if (on) {
+                p.setShader(new LinearGradient(0, 0, w, 0, 0xFFA4101F, 0x00A4101F, Shader.TileMode.CLAMP));
+                slash.reset();
+                slash.moveTo(px(c, 14), 0); slash.lineTo(w, 0); slash.lineTo(w - px(c, 14), h); slash.lineTo(0, h); slash.close();
+                canvas.drawPath(slash, p);
+                p.setShader(null);
+            }
+            p.setTypeface(font(c, false));
+            p.setTextSize(px(c, on ? 20 : 18));
+            p.setColor(on ? 0xFFFFFFFF : isEnabled() ? 0xFFA29B9D : 0xFF5E585B);
+            float base = h / 2f - (p.ascent() + p.descent()) / 2f;
+            canvas.drawText(label, pad, base, p);
+            if (cut < 0) return;
+            CharSequence v = android.text.TextUtils.ellipsize(s.substring(cut + 2), p, w * 0.32f, android.text.TextUtils.TruncateAt.MIDDLE);
+            canvas.drawText(v, 0, v.length(), w * 0.8f - p.measureText(v, 0, v.length()) / 2, base, p);
+            p.setColor(on ? 0xFFE0263A : 0xFF6D676B);
+            p.setTextSize(px(c, 26));
+            canvas.drawText("\u2039", w * 0.61f, base + px(c, 1), p);
+            canvas.drawText("\u203A", w - pad, base + px(c, 1), p);
         }
     }
 
-    /** The one dominant control: solid crimson with clipped corners. */
     static Drawable primary(Context c) {
         int crimson = color(c, R.color.dmc_crimson), blood = color(c, R.color.dmc_blood);
         StateListDrawable s = new StateListDrawable();

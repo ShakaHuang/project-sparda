@@ -163,6 +163,25 @@ static void *game_thread(void *arg)
 
 static SDL_Window *g_win;
 static SDL_AudioStream *g_astream;
+/* Live settings from the in-game overlay: {fps cap, pacing on, paused}. The DXVK plugin reads it
+ * through HP_LIVE_CTL (same process). */
+static int g_live[3] = { 60, 1, 0 };
+static float g_volume = 1.0f;
+JNIEXPORT void JNICALL Java_com_shakahuang_dmc5recomp_Dmc5Activity_nativeSetLive(JNIEnv *env, jclass cls,
+        jint cap, jboolean pacing, jboolean paused, jfloat volume)
+{
+    (void)env; (void)cls;
+    __atomic_store_n(&g_live[0], cap, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_live[1], pacing ? 1 : 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_live[2], paused ? 1 : 0, __ATOMIC_RELAXED);
+    g_volume = volume;
+    if (g_astream) SDL_SetAudioStreamGain(g_astream, paused ? 0.0f : volume);
+    if (!getenv("HP_LIVE_CTL")) {
+        char p[32];
+        snprintf(p, sizeof p, "%p", (void *)g_live);
+        setenv("HP_LIVE_CTL", p, 1);
+    }
+}
 static int g_ach = 2;
 static pthread_mutex_t g_audio_mu = PTHREAD_MUTEX_INITIALIZER;
 
@@ -230,6 +249,7 @@ int w64_audio_sink_open(int rate, int channels)
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
         g_astream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
     }
+    if (g_astream) SDL_SetAudioStreamGain(g_astream, g_volume);
     if (!g_astream) {
         w64_log("[android] audio: %s", SDL_GetError());
         pthread_mutex_unlock(&g_audio_mu);
