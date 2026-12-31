@@ -30,7 +30,7 @@ fi
 if [ ! -d dxvk-malibridge/dxvk-malibridge-3.2-f7895bd/src/dxvk ]; then
   echo "extract dxvk-malibridge 3.2 f7895bd"
   mkdir -p dxvk-malibridge
-  tar --use-compress-program=unzstd -xf "$ROOT/gfx/dxvk/dxvk-malibridge-3.2-f7895bd-src.tar.zst" -C dxvk-malibridge
+  tar xzf "$ROOT/gfx/dxvk/dxvk-malibridge-3.2-f7895bd-src.tar.gz" -C dxvk-malibridge
 fi
 
 [ -d SDL3-3.2.12 ] || {
