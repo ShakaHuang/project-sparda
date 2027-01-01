@@ -22,6 +22,7 @@
 #include <adrenotools/driver.h>
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_layer.h>
+#include "dmc5_spv_flicker.h"
 #endif
 
 static void* g_vk_gipa = nullptr;
@@ -361,10 +362,34 @@ static PFN_vkVoidFunction VKAPI_CALL sysGipaNext(VkInstance inst, const char* na
     return f;
 }
 
+/* DMC5 flicker with DXVK 1.9.2 (and other builds of its DXBC compiler): MaliBridge's lockstep
+ * rewrite only recognises DXVK 3.x SPIR-V, so patch the two draw-list shaders here. This sits
+ * under the layer, so it sees the code the driver would get. DMC5_FLICKER_FIX=0 disables it. */
+static PFN_vkCreateShaderModule g_sys_create_shader_module = nullptr;
+
+static VkResult VKAPI_CALL flickerCreateShaderModule(VkDevice dev, const VkShaderModuleCreateInfo* ci,
+                                                     const VkAllocationCallbacks* a, VkShaderModule* out) {
+    std::vector<uint32_t> code;
+    unsigned loops = dmc5flicker::rewrite(ci->pCode, ci->codeSize, code);
+    if (!loops) return g_sys_create_shader_module(dev, ci, a, out);
+    VkShaderModuleCreateInfo copy = *ci;
+    copy.pCode = code.data();
+    copy.codeSize = code.size() * sizeof(uint32_t);
+    VkResult r = g_sys_create_shader_module(dev, &copy, a, out);
+    __android_log_print(ANDROID_LOG_INFO, "DMC5Recomp", "[vk] DMC5 flicker fix: compute shader rewritten (%u loop) -> %d", loops, r);
+    fprintf(stderr, "[vk] DMC5 flicker fix: compute shader rewritten (%u loop) -> %d\n", loops, r);
+    return r;
+}
+
 static PFN_vkVoidFunction VKAPI_CALL sysGdpa(VkDevice dev, const char* name) {
     if (!g_sys_gdpa && g_sys_gipa)
         g_sys_gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(g_sys_gipa(g_bcn_instance, "vkGetDeviceProcAddr"));
     auto f = g_sys_gdpa ? g_sys_gdpa(dev, name) : nullptr;
+    const char* fix = std::getenv("DMC5_FLICKER_FIX");
+    if (f && std::strcmp(name, "vkCreateShaderModule") == 0 && !(fix && std::strcmp(fix, "0") == 0)) {
+        g_sys_create_shader_module = reinterpret_cast<PFN_vkCreateShaderModule>(f);
+        return reinterpret_cast<PFN_vkVoidFunction>(flickerCreateShaderModule);
+    }
     return f;
 }
 
