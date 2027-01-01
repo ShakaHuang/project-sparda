@@ -219,7 +219,16 @@ public class Dmc5Activity extends SDLActivity {
 
         nativeSetenv("W64_GFX_PRESET", preset);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
-        nativeSetenv("DXVK_HUD", fpsHud ? "fps,gpuload,drawcalls,submissions,frametimes" : "");
+        /* DXVK's HUD is drawn into the render buffer and upscaled with it; HudStrip replaces it. */
+        nativeSetenv("DXVK_HUD", "");
+        if (mLayout != null) {
+            RelativeLayout.LayoutParams hlp = new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hlp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            hlp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+            /* just above the touch pad, so the pause panel and loading screen still cover it */
+            mLayout.addView(new HudStrip(this, prefs, fpsHud), mLayout.indexOfChild(padView) + 1, hlp);
+        }
         nativeSetenv("DMC5_ADRENO_TURBO", adrenoTurbo ? "1" : "0");
         nativeSetenv("W64_PROF", perfLog ? "1" : "0");
         nativeSetenv("HP_STUTTER", perfLog ? "1" : "0");

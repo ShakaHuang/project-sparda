@@ -109,7 +109,7 @@ public class PadView extends View {
 
     private final Runnable fpsTicker = new Runnable() {
         @Override public void run() {
-            if (showFpsOverlay || drawerOpen) {
+            if (drawerOpen) {
                 invalidate();
                 postDelayed(this, 500);
             }
@@ -349,26 +349,6 @@ public class PadView extends View {
     }
 
     @Override protected void onDraw(Canvas cv) {
-        /* Top-left live FPS + DXVK pill */
-        if (showFpsOverlay) {
-            int fps10 = 0;
-            String dxvk = "";
-            try {
-                fps10 = Dmc5Activity.nativeGetFpsTenths();
-                dxvk = Dmc5Activity.nativeGetDxvkName();
-            } catch (Throwable ignored) { }
-            String label = String.format(Locale.US, "%.1f FPS · DXVK %s", fps10 / 10.0f, dxvk != null ? dxvk : "?");
-            float tw = smallText.measureText(label);
-            float u = Math.min(viewW, viewH) / 12f;
-            RectF pill = new RectF(u * 0.4f, u * 0.38f, u * 0.95f + tw, u * 1.10f);
-            fill.setColor(Color.argb(145, 16, 14, 18));
-            stroke.setColor(Color.argb(140, 218, 56, 58));
-            cv.drawRoundRect(pill, 12, 12, fill);
-            cv.drawRoundRect(pill, 12, 12, stroke);
-            smallText.setColor(Color.argb(240, 245, 242, 238));
-            cv.drawText(label, pill.centerX(), pill.centerY() + smallText.getTextSize() / 3f, smallText);
-        }
-
         /* Top-right buttons: [⚙] [Pad] */
         fill.setColor(drawerOpen ? Color.argb(190, 218, 56, 58) : Color.argb(105, 0, 0, 0));
         stroke.setColor(Color.argb(180, 255, 255, 255));
