@@ -346,7 +346,8 @@ public class Dmc5Activity extends SDLActivity {
         tv.setTextColor(getColor(R.color.dmc_bone));
         tv.setTypeface(Dmc5Ui.font(this, true));
         tv.setTextSize(22);
-        tv.setText("Preparing shaders");
+        tv.setText("PREPARING SHADERS");
+        tv.setLetterSpacing(0.12f);
         tv.setShadowLayer(6f, 0f, 2f, getColor(R.color.dmc_ink));
         tv.setId(android.view.View.generateViewId());
         /* left-to-right line; real progress is unknown, so it eases towards 95% until frames arrive */
@@ -365,6 +366,20 @@ public class Dmc5Activity extends SDLActivity {
         tlp.addRule(RelativeLayout.ABOVE, line.getId());
         tlp.setMargins(m, 0, 0, m / 4);
         ov.addView(tv, tlp);
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.dmc5_logo);
+        logo.setAdjustViewBounds(true);
+        RelativeLayout.LayoutParams glp = new RelativeLayout.LayoutParams((int) Dmc5Ui.px(this, 240), -2);
+        glp.setMargins(m, m / 2, 0, 0);
+        ov.addView(logo, glp);
+        android.widget.TextView hint = new android.widget.TextView(this);
+        hint.setTextColor(getColor(R.color.dmc_ash));
+        hint.setTextSize(12);
+        hint.setText("First launch and new areas can take longer while shaders are built.");
+        RelativeLayout.LayoutParams hlp = new RelativeLayout.LayoutParams(-2, -2);
+        hlp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        hlp.setMargins(m, 0, 0, m / 6);
+        ov.addView(hint, hlp);
         ov.setClickable(true);
         mLayout.addView(ov, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

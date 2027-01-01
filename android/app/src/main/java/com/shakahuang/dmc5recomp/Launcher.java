@@ -106,56 +106,128 @@ public class Launcher extends Activity {
         if (backToHome == null || !backToHome.go()) super.onBackPressed();
     }
 
-    private void grow(android.view.ViewGroup menu) {
-        for (int i = 0; i < menu.getChildCount(); i++) {
-            View v = menu.getChildAt(i);
-            if (!(v instanceof Button)) continue;
-            boolean on = v.isSelected();
-            v.setPivotX(0);
-            v.animate().translationX(on ? dp(20) : 0).scaleX(on ? 1.15f : 1f).scaleY(on ? 1.15f : 1f).setDuration(160).start();
-        }
-    }
-
-    /** Main-menu entry: dim until focused, then it slides right and grows over a crimson slash. */
-    private Button menuItem(String name, View.OnClickListener l, Button b) {
+    /** Main-menu entry: dim caps; the focused one gets an accent bar and a slanted crimson band. */
+    private Button menuItem(CharSequence name, View.OnClickListener l, Button b) {
         b.setText(name);
         b.setAllCaps(false);
-        b.setTypeface(Dmc5Ui.font(this, false));
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        b.setLetterSpacing(0.08f);
+        b.setLineSpacing(0f, 0.95f);
         b.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-        b.setPadding(dp(16), 0, 0, 0);
         b.setStateListAnimator(null);
         android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
-        GradientDrawable red = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFA4101F, 0x00A4101F});
-        bg.addState(new int[]{android.R.attr.state_pressed}, red);
-        bg.addState(new int[]{android.R.attr.state_focused}, red);
-        bg.addState(new int[]{android.R.attr.state_selected}, red);
+        bg.addState(new int[]{android.R.attr.state_pressed}, band());
+        bg.addState(new int[]{android.R.attr.state_focused}, band());
+        bg.addState(new int[]{android.R.attr.state_selected}, band());
         b.setBackground(bg);
         b.setTextColor(new android.content.res.ColorStateList(
                 new int[][]{{android.R.attr.state_pressed}, {android.R.attr.state_focused}, {android.R.attr.state_selected}, {}},
-                new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF8A8488}));
-        b.setOnClickListener(v -> { Dmc5Ui.select(v); grow((android.view.ViewGroup) v.getParent()); l.onClick(v); });
-        b.setOnFocusChangeListener((v, f) -> { if (f) { Dmc5Ui.select(v); grow((android.view.ViewGroup) v.getParent()); } });
-        b.setLayoutParams(new LinearLayout.LayoutParams(dp(300), dp(38)));
+                new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFB9B2AE}));
+        b.setOnClickListener(v -> { Dmc5Ui.select(v); l.onClick(v); });
+        b.setOnFocusChangeListener((v, f) -> { if (f) Dmc5Ui.select(v); });
         b.setMinHeight(0);
         b.setMinimumHeight(0);
-        b.setPadding(dp(16), 0, 0, 0);
+        b.setPadding(dp(18), 0, 0, 0);
         b.setIncludeFontPadding(false);
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(340), dp(33)));
         return b;
     }
+
+    private android.graphics.drawable.Drawable band() {
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path path = new android.graphics.Path();
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect r = getBounds();
+                p.setShader(new android.graphics.LinearGradient(r.left, 0, r.right, 0,
+                        0xD08A0303, 0x108A0303, android.graphics.Shader.TileMode.CLAMP));
+                path.reset();
+                path.moveTo(r.left, r.top);
+                path.lineTo(r.right, r.top);
+                path.lineTo(r.right - r.height() * 0.6f, r.bottom);
+                path.lineTo(r.left, r.bottom);
+                path.close();
+                c.drawPath(path, p);
+                p.setShader(null);
+                p.setColor(0xFFE0263A);
+                c.drawRect(r.left, r.top, r.left + dp(4), r.bottom, p);
+            }
+            @Override public void setAlpha(int a) { p.setAlpha(a); }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { p.setColorFilter(f); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** Telegram plane (power = false) or power symbol, drawn on a 24x24 grid. */
+    private View icon(final boolean power, View.OnClickListener l) {
+        View v = new View(this) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                float s = dp(22) / 24f;
+                c.translate((getWidth() - 24 * s) / 2, (getHeight() - 24 * s) / 2);
+                c.scale(s, s);
+                p.setColor(getColor(R.color.dmc_bone));
+                if (power) {
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setStrokeWidth(2.4f);
+                    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                    c.drawArc(3, 4, 21, 22, -55, 290, false, p);
+                    c.drawLine(12, 2, 12, 11, p);
+                } else {
+                    float[] pts = {2, 11, 22, 3, 18, 21, 12, 16.5f, 9, 20, 9, 14.5f, 18, 7, 7, 13.5f};
+                    android.graphics.Path path = new android.graphics.Path();
+                    path.moveTo(pts[0], pts[1]);
+                    for (int i = 2; i < pts.length; i += 2) path.lineTo(pts[i], pts[i + 1]);
+                    path.close();
+                    c.drawPath(path, p);
+                }
+            }
+        };
+        v.setBackground(Dmc5Ui.control(this));
+        v.setClickable(true);
+        v.setFocusable(true);
+        v.setContentDescription(power ? "Keluar" : "Telegram t.me/shakahuangrecomp");
+        v.setOnClickListener(l);
+        return v;
+    }
+
+    /** "resolution · fps · DXVK · driver", read from the same preferences the buttons write. */
+    private String summary() {
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int[] panel = panelSize(this);
+        int[] s = RenderRes.renderSize(p.getString(PREF_RES, defaultRes()), p.getString(PREF_ASPECT, "16_9"), panel[0], panel[1]);
+        return s[0] + " \u00d7 " + s[1] + "  \u00b7  " + p.getInt(PREF_FPS, defaultFps()) + " FPS  \u00b7  DXVK "
+                + p.getString(PREF_DXVK_VER, "2.6.9") + "  \u00b7  "
+                + p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system").toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private CharSequence playLabel() {
+        long last = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("last_played", 0L);
+        String sub = last == 0 ? "Belum pernah dimainkan" : "Terakhir main  \u00b7  "
+                + android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), 60000L);
+        android.text.SpannableString s = new android.text.SpannableString("MULAI\n" + sub);
+        s.setSpan(new android.text.style.RelativeSizeSpan(1.35f), 0, 5, 0);
+        s.setSpan(new android.text.style.RelativeSizeSpan(0.6f), 6, s.length(), 0);
+        s.setSpan(new android.text.style.ForegroundColorSpan(0xFFD8D0CB), 6, s.length(), 0);
+        return s;
+    }
+
+    private Runnable updateHome;
 
     private void assemble(String[] menuNames, LinearLayout playRow, View[] credits) {
         crumb = new TextView(this);       /* showPage() still writes these; they are not shown */
         blurb = new TextView(this);
         info = new LinearLayout(this);
-        heading = text(34, false, 0.04f, R.color.dmc_bone);
-        heading.setTypeface(Dmc5Ui.font(this, true));
+        heading = text(28, true, 0.08f, R.color.dmc_bone);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         detach(permBtn);
         detach(chooseBtn);
         pages[0].addView(permBtn, 0, new LinearLayout.LayoutParams(-1, dp(52)));
         pages[0].addView(chooseBtn, 1, new LinearLayout.LayoutParams(-1, dp(52)));
+        detach(dxvkBtn);                  /* DXVK is the first entry of the graphics page */
+        pages[1].addView(dxvkBtn, 0, new LinearLayout.LayoutParams(-1, dp(52)));
         detach(play);
         detach(cancelBtn);
         detach(playRow);
@@ -171,48 +243,90 @@ public class Launcher extends Activity {
         final LinearLayout settings = new LinearLayout(this);
         settings.setOrientation(LinearLayout.VERTICAL);
         settings.addView(heading);
+        settings.addView(Dmc5Ui.divider(this, getColor(R.color.dmc_crimson)), new LinearLayout.LayoutParams(dp(320), dp(12)));
         settings.addView(sv, new LinearLayout.LayoutParams(dp(480), 0, 1f));
         settings.setVisibility(View.GONE);
 
+        /* home: logo top-left, menu under it */
         final LinearLayout home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        java.io.File logo = new java.io.File(getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_GAME_DIR, "/storage/emulated/0/DMC5"), "logo.png");
-        android.graphics.Bitmap mark = logo.isFile() ? android.graphics.BitmapFactory.decodeFile(logo.getPath()) : null;
-        if (mark != null) {
-            android.widget.ImageView iv = new android.widget.ImageView(this);
-            iv.setImageBitmap(mark);
-            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
-            home.addView(iv, new LinearLayout.LayoutParams(dp(300), dp(80)));
-        } else {
-            TextView title = text(34, false, 0.02f, R.color.dmc_bone);
-            title.setTypeface(Dmc5Ui.font(this, true));
-            title.setText("Devil May Cry 5");
-            home.addView(title);
-        }
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        java.io.File own = new java.io.File(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString(PREF_GAME_DIR, "/storage/emulated/0/DMC5"), "logo.png");
+        android.graphics.Bitmap mark = own.isFile() ? android.graphics.BitmapFactory.decodeFile(own.getPath()) : null;
+        if (mark != null) logo.setImageBitmap(mark);
+        else logo.setImageResource(R.drawable.dmc5_logo);
+        logo.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+        logo.setContentDescription("Devil May Cry 5");
+        home.addView(logo, new LinearLayout.LayoutParams(dp(230), 0, 1f));
+        detach(play);
+        home.addView(menuItem(playLabel(), v -> {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putLong("last_played", System.currentTimeMillis()).apply();
+            startGame();
+        }, play));
+        play.setLayoutParams(new LinearLayout.LayoutParams(dp(340), dp(54)));
+
+        /* top-right: author, Telegram, quit */
+        View.OnClickListener telegram = v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/shakahuangrecomp"))); }
+            catch (Exception ignored) { status.setText("t.me/shakahuangrecomp"); }
+        };
+        final LinearLayout corner = new LinearLayout(this);
+        corner.setOrientation(LinearLayout.VERTICAL);
+        corner.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        corner.setPadding(dp(8), dp(6), dp(8), dp(4));
+        corner.setBackground(new Dmc5Ui.Cut(this, getColor(R.color.dmc_panel), getColor(R.color.dmc_line), 0, false));
+        TextView by = text(11, true, 0.18f, R.color.dmc_ash);
+        by.setText("By Shaka Huang");
+        by.setOnClickListener(telegram);
+        corner.addView(by);
+        LinearLayout icons = new LinearLayout(this);
+        icons.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        icons.addView(icon(false, telegram), new LinearLayout.LayoutParams(dp(48), dp(40)));
+        icons.addView(hairline(), new LinearLayout.LayoutParams(dp(1), dp(24)));
+        icons.addView(icon(true, v -> finish()), new LinearLayout.LayoutParams(dp(48), dp(40)));
+        corner.addView(icons);
+
+        /* bottom-right: ready state and the current settings */
+        final LinearLayout ready = new LinearLayout(this);
+        ready.setOrientation(LinearLayout.VERTICAL);
+        ready.setGravity(android.view.Gravity.END);
+        final TextView state = text(13, true, 0.12f, R.color.dmc_bone);
+        state.setPadding(dp(16), dp(10), dp(16), dp(10));
+        state.setBackground(new Dmc5Ui.Cut(this, getColor(R.color.dmc_panel), getColor(R.color.dmc_line), 0, false));
+        final TextView line = text(12, true, 0.06f, R.color.dmc_bone);
+        line.setPadding(0, dp(6), 0, 0);
+        line.setShadowLayer(6f, 0f, 1f, getColor(R.color.dmc_ink));
+        ready.addView(state);
+        ready.addView(line);
+        updateHome = () -> {
+            state.setText(play.isEnabled() ? "\u2713  Siap dimainkan" : "Data game belum siap");
+            line.setText(summary());
+            play.setText(playLabel());
+        };
+
         final Runnable goHome = () -> {
             settings.setVisibility(View.GONE);
             home.setVisibility(View.VISIBLE);
+            corner.setVisibility(View.VISIBLE);
+            ready.setVisibility(View.VISIBLE);
+            updateHome.run();
             home.setAlpha(0f);
             home.animate().alpha(1f).setDuration(220).start();
         };
-        detach(play);
-        home.addView(menuItem("Mulai", v -> startGame(), play));
         for (int i = 0; i < menuBtns.length; i++) {
             final int idx = i;
             Button m = menuBtns[i];
             detach(m);
-            if (android.os.Build.VERSION.SDK_INT >= 26) m.setTooltipText(PAGE_BLURBS[i]);
-            home.addView(menuItem(menuNames[i], v -> {
+            home.addView(menuItem(menuNames[i].toUpperCase(java.util.Locale.ROOT), v -> {
                 home.setVisibility(View.GONE);
+                corner.setVisibility(View.GONE);
+                ready.setVisibility(View.GONE);
                 settings.setVisibility(View.VISIBLE);
                 showPage(idx);
             }, m));
         }
-        home.addView(menuItem("Keluar", v -> finish(), new Button(this)));
-        for (int i = 0; i < home.getChildCount(); i++)
-            if (home.getChildAt(i) instanceof Button) { home.getChildAt(i).setSelected(true); break; }
-        grow(home);
+        Dmc5Ui.select(play);
         Dmc5Ui.Row backRow = new Dmc5Ui.Row(this);
         backRow.setText("Kembali");
         backRow.setOnClickListener(v -> goHome.run());
@@ -221,24 +335,34 @@ public class Launcher extends Activity {
 
         detach(status);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        status.setTextColor(getColor(R.color.dmc_ash));
+        status.setTextColor(getColor(R.color.dmc_bone));
+        status.setMaxLines(2);
         status.setMovementMethod(new android.text.method.ScrollingMovementMethod());
         cancelBtn.setBackground(Dmc5Ui.control(this));
         cancelBtn.setTextColor(getColor(R.color.dmc_bone));
         detach(bar);
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setPadding(dp(48), dp(16), dp(28), dp(8));
+        shell.setPadding(dp(40), dp(12), dp(28), dp(8));
         android.widget.FrameLayout body = new android.widget.FrameLayout(this);
-        body.addView(home, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        body.addView(home, new android.widget.FrameLayout.LayoutParams(-2, -1));
         body.addView(settings, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        body.addView(corner, new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.END));
+        body.addView(ready, new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM | android.view.Gravity.END));
         shell.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         shell.addView(bar, new LinearLayout.LayoutParams(-1, dp(3)));
-        detach(cancelBtn);
+        LinearLayout.LayoutParams rule = new LinearLayout.LayoutParams(-1, dp(1));
+        rule.setMargins(0, dp(6), 0, dp(4));
+        shell.addView(hairline(), rule);
         LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        footer.setMinimumHeight(dp(36));
         footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
         footer.addView(cancelBtn, new LinearLayout.LayoutParams(-2, dp(40)));
-        status.setMaxLines(2);
+        TextView select = text(12, true, 0.14f, R.color.dmc_bone);
+        select.setText("\u25c9  Pilih");
+        select.setPadding(dp(16), 0, 0, 0);
+        footer.addView(select);
         shell.addView(footer);
 
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
@@ -248,10 +372,11 @@ public class Launcher extends Activity {
         root.addView(bgView, new android.widget.FrameLayout.LayoutParams(-1, -1));
         View shade = new View(this);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xEE0A090B, 0xB00A090B, 0x100A090B}));
+                new int[]{0xE60A090B, 0x800A090B, 0x180A090B}));
         root.addView(shade, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.addView(shell, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        updateHome.run();
     }
 
     /** Side-by-side button rows become one full-width list; the views and listeners stay. */
@@ -1284,6 +1409,7 @@ public class Launcher extends Activity {
         updateJitCacheButton();
         updateSettingButtons();
         if (play != null && importer == null) refresh();
+        if (updateHome != null) updateHome.run();
     }
 
     private void refresh() {
@@ -1306,6 +1432,7 @@ public class Launcher extends Activity {
         File pack = ok ? null : GameImporter.findPack(packSearch);
         if (pack != null && importer == null) { unpack(pack, pack::delete); return; }
         play.setEnabled(ok);
+        if (updateHome != null) updateHome.run();
         if (ok) {
             String src;
             if (isSdCard(this, found)) src = getString(R.string.status_source_sdcard);
@@ -1319,6 +1446,7 @@ public class Launcher extends Activity {
 
     private void setBusy(boolean busy) {
         play.setEnabled(!busy && GameImporter.installed(gameDir(this)));
+        if (updateHome != null) updateHome.run();
         importBtn.setEnabled(!busy);
         packBtn.setEnabled(!busy);
         cancelBtn.setVisibility(busy ? View.VISIBLE : View.GONE);
@@ -1354,6 +1482,8 @@ public class Launcher extends Activity {
                 refresh();
                 boolean ok = GameImporter.installed(gameDir(this));
                 play.setEnabled(ok);
+                if (updateHome != null) updateHome.run();
+        if (updateHome != null) updateHome.run();
                 status.setText(ok ? getString(R.string.status_ready_to_play, res.message) : res.message);
             });
         }, "unpack").start();
