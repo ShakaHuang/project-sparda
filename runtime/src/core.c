@@ -797,6 +797,102 @@ static uint32_t u32at(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v
 static uint16_t u16at(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
 static uint64_t u64at(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
 
+/* DMC5 draws 16:9 with bars on wider screens. Port of the in-memory method from TLin-Y's
+ * DevilMayCry5_ARFix (MIT, github.com/TLin-Y/SteamAnyAspectRatioMods): read the display type as
+ * "Fit", skip the borderless size check, and widen the four camera projections by screen/16:9
+ * (same vertical view, more to the sides). Nothing is touched unless every site is found. */
+static size_t uw_find(const uint8_t *img, size_t n, const int16_t *pat, size_t len, size_t *first)
+{
+    size_t hits = 0;
+    for (size_t i = 0; i + len <= n; i++) {
+        const uint8_t *p = memchr(img + i, pat[0], n - len - i + 1);
+        if (!p) break;
+        i = (size_t)(p - img);
+        size_t k = 1;
+        while (k < len && (pat[k] < 0 || img[i + k] == pat[k])) k++;
+        if (k == len && !hits++) *first = i;
+    }
+    return hits;
+}
+static size_t uw_parse(const char *s, int16_t *out)
+{
+    size_t n = 0;
+    for (; *s; s += s[2] ? 3 : 2, n++)
+        out[n] = s[0] == '?' ? -1 : (int16_t)strtol((char[]){ s[0], s[1], 0 }, NULL, 16);
+    return n;
+}
+static void uw_rel32(uint8_t *at, const uint8_t *target)
+{
+    int32_t d = (int32_t)(target - (at + 4));
+    memcpy(at, &d, 4);
+}
+static void patch_dmc5_ultrawide(uint8_t *img, size_t size, int w, int h)
+{
+    static const char *fit_pat[2] = { "8B ?? 74 FF C8 83 F8 0F 0F 87", "8B ?? 74 83 C0 F9 83 F8 09 77" };
+    static const struct { const char *pat; uint32_t end; int only_horizontal; } cam[4] = {
+        { "F3 0F 10 47 38 F3 0F 59 05 ?? ?? ?? ?? F3 0F 59 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? F3 0F 10 6F 30", 0x1A, 0 },
+        { "F3 0F 10 47 38 F3 0F 59 05 ?? ?? ?? ?? 0F 29 74 24 30 F3 0F 10 77 30 F3 0F 59 05 ?? ?? ?? ?? 0F 29 7C 24 20 F3 0F 10 7F 34 F3 0F 59 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? 80 7F 40 00", 0x36, 1 },
+        { "F3 0F 10 87 C0 02 00 00 F3 0F 59 05 ?? ?? ?? ?? F3 0F 59 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? F3 0F 10 AF B8 02 00 00", 0x1D, 0 },
+        { "F3 0F 10 87 C0 02 00 00 F3 0F 59 05 ?? ?? ?? ?? 0F 29 74 24 30 F3 0F 10 B7 B8 02 00 00 F3 0F 59 05 ?? ?? ?? ?? 0F 29 7C 24 20 F3 0F 10 BF BC 02 00 00 F3 0F 59 05 ?? ?? ?? ?? E8 ?? ?? ?? ??", 0x3F, 0 },
+    };
+    float k = (float)w / (float)h / (16.0f / 9.0f);
+    if (k < 1.005f) return;
+    int16_t p[96];
+    size_t n, at = 0, call[4], size_call = 0;
+
+    for (int i = 0; i < 4; i++) {
+        n = uw_parse(cam[i].pat, p);
+        if (uw_find(img, size, p, n, &at) != 1) { w64_log("[dmc5] ultrawide skipped: camera %d not found", i + 1); return; }
+        call[i] = at + cam[i].end - 5;
+        if (img[call[i]] != 0xE8) return;
+    }
+    n = uw_parse(fit_pat[0], p);
+    if (uw_find(img, size, p, n, &at) != 1 || at < 0x80) { w64_log("[dmc5] ultrawide skipped: display type not found"); return; }
+    for (size_t q = at - 0x80; q < at && !size_call; q++) {   /* call to `movzx eax, byte [rcx+x]; ret` */
+        if (img[q] != 0xE8) continue;
+        int32_t d;
+        memcpy(&d, img + q + 1, 4);
+        int64_t t = (int64_t)q + 5 + d;
+        if (t >= 0 && (size_t)t + 8 <= size && img[t] == 0x0F && img[t + 1] == 0xB6 && img[t + 2] == 0x81 && img[t + 7] == 0xC3)
+            size_call = q;
+    }
+    if (!size_call) { w64_log("[dmc5] ultrawide skipped: size check not found"); return; }
+
+    /* Room for the stubs: the zero padding after a code section, else the spare header page. */
+    const size_t need = 4 + 4 * 40;
+    size_t cave = 0, pe = u32at(img + 0x3c);
+    const uint8_t *sh = img + pe + 24 + u16at(img + pe + 20);
+    for (int i = 0; i < u16at(img + pe + 6) && !cave; i++, sh += 40) {
+        if (!(u32at(sh + 36) & 0x20000000u)) continue;
+        size_t end = ((size_t)u32at(sh + 12) + u32at(sh + 8) + 15) & ~(size_t)15;
+        size_t lim = ((size_t)u32at(sh + 12) + u32at(sh + 8) + 0xFFF) & ~(size_t)0xFFF;
+        if (end + need <= lim && lim <= size) cave = end;
+    }
+    if (!cave) cave = (0x1000 - need) & ~(size_t)15;
+    for (size_t i = 0; i < need; i++)
+        if (img[cave + i]) { w64_log("[dmc5] ultrawide skipped: no room for stubs"); return; }
+
+    memcpy(img + cave, &k, 4);
+    for (int i = 0; i < 4; i++) {
+        uint8_t *s = img + cave + 4 + 40 * i, *o = s;
+        int32_t d;
+        memcpy(&d, img + call[i] + 1, 4);
+        const uint8_t *orig = img + call[i] + 5 + d;
+        memcpy(o, "\x48\x83\xEC\x28\xE8", 5); uw_rel32(o + 5, orig); o += 9;      /* sub rsp,28h; call */
+        if (cam[i].only_horizontal) { memcpy(o, "\x80\x7F\x40\x00\x75\x08", 6); o += 6; }
+        memcpy(o, "\xF3\x0F\x59\x05", 4); uw_rel32(o + 4, img + cave); o += 8;    /* mulss xmm0,[k] */
+        memcpy(o, "\x48\x83\xC4\x28\xC3", 5);                                    /* add rsp,28h; ret */
+        uw_rel32(img + call[i] + 1, s);
+    }
+    for (int i = 0; i < 2; i++) {
+        n = uw_parse(fit_pat[i], p);
+        for (size_t from = 0; from < size && uw_find(img + from, size - from, p, n, &at); from += at + 1)
+            if (!((img[from + at + 1] >> 3) & 7)) memcpy(img + from + at, "\x31\xC0\x90", 3);
+    }
+    memcpy(img + size_call, "\x31\xC0\x0F\x1F\x00", 5);
+    w64_log("[dmc5] ultrawide patched: %dx%d, view widened x%.3f", w, h, (double)k);
+}
+
 /* DMC5 writes its output size as a literal 1920x1080 at two call sites (create and resize of the
  * engine's swapchain), overriding the resolution it just applied from its own options. Rewrite the
  * immediates to the launcher size. Runs before the JIT hashes .text, so stale translations are not
@@ -823,6 +919,7 @@ static void patch_dmc5_output_size(const w64_module_t *exe)
         memcpy((void *)(uintptr_t)(exe->base + site[i].rva + 2), &v, 4);
     }
     w64_log("[dmc5] output size patched: 1920x1080 -> %dx%d", w, h);
+    patch_dmc5_ultrawide((uint8_t *)(uintptr_t)exe->base, exe->size, w, h);
 }
 
 int w64_load(const char *gamedir)

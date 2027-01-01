@@ -486,7 +486,7 @@ public class Launcher extends Activity {
 
         String res = p.getString(PREF_RES, defaultRes());
         int[] panel = panelSize(this);
-        resBtn.setText(getString(R.string.setting_res, RenderRes.label(res, p.getString(PREF_ASPECT, "full"), panel[0], panel[1])));
+        resBtn.setText(getString(R.string.setting_res, RenderRes.label(res, p.getString(PREF_ASPECT, "16_9"), panel[0], panel[1])));
 
         int fps = p.getInt(PREF_FPS, defaultFps());
         int fpsStr = (fps == 30) ? R.string.fps_30 : (fps == 48) ? R.string.fps_48 : R.string.fps_60;
@@ -515,11 +515,9 @@ public class Launcher extends Activity {
         cpuBtn.setText(getString(R.string.setting_cpu_cores, "auto".equals(cpus) ? "Auto" : cpus));
         String sh = p.getString(PREF_SHADER_THREADS, "2");
         shaderBtn.setText(getString(R.string.setting_shader_threads, sh));
-        String asp = p.getString(PREF_ASPECT, "full");
+        String asp = p.getString(PREF_ASPECT, "16_9");
         int aspStr = R.string.aspect_full;
-        if ("16_9".equals(asp)) aspStr = R.string.aspect_16_9;
-        else if ("16_10".equals(asp)) aspStr = R.string.aspect_16_10;
-        else if ("4_3".equals(asp)) aspStr = R.string.aspect_4_3;
+        if (!"full".equals(asp)) aspStr = R.string.aspect_16_9;
         aspectBtn.setText(getString(R.string.setting_aspect, getString(aspStr)));
 
         String il = p.getString(PREF_INTERLACED, "auto");
@@ -631,10 +629,10 @@ public class Launcher extends Activity {
         }
         sb.append(")\n");
         int[] hdrPanel = panelSize(this);
-        int[] hdrRs = RenderRes.renderSize(p.getString(PREF_RES, defaultRes()), p.getString(PREF_ASPECT, "full"), hdrPanel[0], hdrPanel[1]);
+        int[] hdrRs = RenderRes.renderSize(p.getString(PREF_RES, defaultRes()), p.getString(PREF_ASPECT, "16_9"), hdrPanel[0], hdrPanel[1]);
         sb.append("Render: ").append(hdrRs[0]).append('x').append(hdrRs[1]).append(" panel=").append(hdrPanel[0]).append('x').append(hdrPanel[1]).append('\n');
         sb.append("Launcher Settings: res=").append(p.getString(PREF_RES, defaultRes()))
-          .append(" aspect=").append(p.getString(PREF_ASPECT, "full"))
+          .append(" aspect=").append(p.getString(PREF_ASPECT, "16_9"))
           .append(" interlaced=").append(p.getString(PREF_INTERLACED, "auto"))
           .append(" gpuprof=").append(p.getBoolean(PREF_GPU_PROF, false))
           .append(" fq=").append(p.getInt(PREF_FRAME_QUEUE, 1))
@@ -1092,8 +1090,8 @@ public class Launcher extends Activity {
         aspectBtn = new Dmc5Ui.Row(this);
         aspectBtn.setOnClickListener(v -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            String cur = p.getString(PREF_ASPECT, "full");
-            String next = "full".equals(cur) ? "16_9" : "16_9".equals(cur) ? "16_10" : "16_10".equals(cur) ? "4_3" : "full";
+            String cur = p.getString(PREF_ASPECT, "16_9");
+            String next = "full".equals(cur) ? "16_9" : "full";
             p.edit().putString(PREF_ASPECT, next).apply();
             updateSettingButtons();
         });
@@ -1376,7 +1374,7 @@ public class Launcher extends Activity {
         i.putExtra("perf_log", p.getBoolean(PREF_PERF_LOG, false));
         i.putExtra("cpu_cores", p.getString(PREF_CPU_CORES, "auto"));
         i.putExtra("shader_threads", p.getString(PREF_SHADER_THREADS, "2"));
-        i.putExtra("aspect_mode", p.getString(PREF_ASPECT, "full"));
+        i.putExtra("aspect_mode", p.getString(PREF_ASPECT, "16_9"));
         i.putExtra("interlaced_mode", p.getString(PREF_INTERLACED, "auto"));
         i.putExtra("gpu_prof", p.getBoolean(PREF_GPU_PROF, false));
         i.putExtra("frame_queue", p.getInt(PREF_FRAME_QUEUE, 1));

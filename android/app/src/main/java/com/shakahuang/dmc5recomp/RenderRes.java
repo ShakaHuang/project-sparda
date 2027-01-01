@@ -15,6 +15,7 @@ final class RenderRes {
         return "720";
     }
     static int[] viewSize(String aspect, int pw, int ph) {
+        if (!"full".equals(aspect)) aspect = "16_9";
         int num = "16_9".equals(aspect) ? 16 : "16_10".equals(aspect) ? 16
                 : "4_3".equals(aspect) ? 4 : 0;
         int den = "16_9".equals(aspect) ? 9 : "16_10".equals(aspect) ? 10
@@ -28,10 +29,13 @@ final class RenderRes {
     }
     static int[] renderSize(String res, String aspect, int pw, int ph) {
         res = normalize(res);
+        if (!"full".equals(aspect)) aspect = "16_9";
         int[] view = viewSize(aspect, pw, ph);
         if ("native".equals(res)) return view;
         /* "720p" means 720 lines; the width follows the chosen aspect. */
         int sh = Math.min(Integer.parseInt(res), view[1] > 0 ? view[1] : 1080);
+        /* Full at 360 lines is 800x360, which crashed inside the Mali driver. */
+        if ("full".equals(aspect)) sh = Math.max(sh, 450);
         float ratio = "16_9".equals(aspect) ? 16f / 9f : "16_10".equals(aspect) ? 1.6f
                 : "4_3".equals(aspect) ? 4f / 3f : (float) view[0] / view[1];
         int sw = Math.max(480, Math.round(sh * ratio / 4f) * 4);
