@@ -936,17 +936,8 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         setenv("MESA_SHADER_CACHE_DIR", mcache, 0);
         setenv("XDG_CACHE_HOME", mcache, 0);
     }
-    /* TBDR Safe Mode (default OFF on RE Engine 2019 for max FPS; toggle ON in Launcher for strict barriers). */
-    const char *tbdr_safe_env = getenv("HP_TBDR_SAFE");
-    int tbdr_safe = (tbdr_safe_env && *tbdr_safe_env) ? (atoi(tbdr_safe_env) != 0) : 0;
-    if (tbdr_safe) {
-        setenv("HP_DXVK_TBDR_OPT", "0", 1);
-        setenv("HP_DXVK_RP_OPT", "0", 1);
-        setenv("HP_DXVK_NO_ROBUST", "0", 1);
-    } else {
-        setenv("HP_DXVK_TBDR_OPT", "1", 0);
-        setenv("HP_DXVK_RP_OPT", "2", 0);
-    }
+    setenv("HP_DXVK_TBDR_OPT", "1", 0);
+    setenv("HP_DXVK_RP_OPT", "2", 0);
     const char *fq_env = getenv("HP_MAX_FRAME_LATENCY");
     int frame_q = (fq_env && *fq_env) ? atoi(fq_env) : 1;
     if (frame_q < 1) frame_q = 1;
@@ -1010,7 +1001,10 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     if (!async_mode || !*async_mode) async_mode = "auto";
     int async_on = 0, gpl_on = 0;
     if (strcmp(async_mode, "async") == 0) async_on = 1;
-    else if (!is_mali && strcmp(async_mode, "off") != 0) { async_on = 1; gpl_on = 1; }
+    else if (strcmp(async_mode, "gpl_async") == 0 && !is_mali) { async_on = 1; gpl_on = 1; }
+    /* auto: GPL + async only off Mali and off DXVK 1.9.2, which stays synchronous. */
+    else if (strcmp(async_mode, "auto") == 0 && !is_mali
+             && !strstr(hp_dxvk_backend_name(), "1.9")) { async_on = 1; gpl_on = 1; }
     setenv("DXVK_ASYNC", async_on ? "1" : "0", 1);
     setenv("DXVK_GPLASYNCCACHE", (async_on && gpl_on) ? "1" : "0", 1);
     const char *sh_env = getenv("HP_DXVK_ASYNC_THREADS");
@@ -1025,10 +1019,9 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
         if (cf) {
             fprintf(cf,
                 "d3d11.disableMsaa = True\n"
-                "d3d11.relaxedBarriers = %s\n"
+                "d3d11.relaxedBarriers = True\n"
                 "d3d11.floatControls = False\n"
                 "dxgi.maxFrameLatency = %d\n",
-                tbdr_safe ? "False" : "True",
                 frame_q);
             if (is_dxvk_269) {
                 fprintf(cf,
@@ -1099,9 +1092,8 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
             getenv("W64_VRAM_MB") && *getenv("W64_VRAM_MB") ? getenv("W64_VRAM_MB") : "auto",
             __atomic_load_n(&g_rumble_mode, __ATOMIC_RELAXED));
     w64_log("[diag] %s", dmc5GetVulkanDriverSummary());
-    w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | FrameQ: %d | TbdrSafe: %s | CPU: %s | Shaders: %s | Interlaced: %s | Telemetry: %s | GpuProf: %s | HUD: %s | Turbo: %s | JIT: dmc5jit-v4",
-            g_sw, g_sh, preset, fps_cap, frame_q, tbdr_safe ? "on" : "off",
-            getenv("W64_NCPU") && *getenv("W64_NCPU") ? getenv("W64_NCPU") : "auto",
+    w64_log("[diag] Render: %dx%d | Preset: %s | FPS cap: %d | FrameQ: %d | CPU: %s | Shaders: %s | Interlaced: %s | Telemetry: %s | GpuProf: %s | HUD: %s | Turbo: %s | JIT: dmc5jit-v4",
+            g_sw, g_sh, preset, fps_cap, frame_q, getenv("W64_NCPU") && *getenv("W64_NCPU") ? getenv("W64_NCPU") : "auto",
             getenv("HP_DXVK_ASYNC_THREADS") && *getenv("HP_DXVK_ASYNC_THREADS") ? getenv("HP_DXVK_ASYNC_THREADS") : "2",
             (getenv("HP_DMC5_INTERLACED") && *getenv("HP_DMC5_INTERLACED")) ? (atoi(getenv("HP_DMC5_INTERLACED")) ? "on" : "off") : "auto",
             (getenv("W64_PROF") && atoi(getenv("W64_PROF")) != 0) ? "on" : "off",

@@ -210,7 +210,6 @@ public class Dmc5Activity extends SDLActivity {
         String interlacedMode = (in != null && in.hasExtra("interlaced_mode")) ? in.getStringExtra("interlaced_mode") : prefs.getString(Launcher.PREF_INTERLACED, "auto");
         boolean gpuProf = (in != null && in.hasExtra("gpu_prof")) ? in.getBooleanExtra("gpu_prof", false) : prefs.getBoolean(Launcher.PREF_GPU_PROF, false);
         int frameQueue = (in != null && in.hasExtra("frame_queue")) ? in.getIntExtra("frame_queue", 1) : prefs.getInt(Launcher.PREF_FRAME_QUEUE, 1);
-        boolean tbdrSafe = (in != null && in.hasExtra("tbdr_safe")) ? in.getBooleanExtra("tbdr_safe", false) : prefs.getBoolean(Launcher.PREF_TBDR_SAFE, false);
         String dxvkVer = (in != null && in.hasExtra("dxvk_ver")) ? in.getStringExtra("dxvk_ver") : prefs.getString(Launcher.PREF_DXVK_VER, "2.6.9");
         String dxvkAsync = (in != null && in.hasExtra("dxvk_async")) ? in.getStringExtra("dxvk_async") : prefs.getString(Launcher.PREF_DXVK_ASYNC, "auto");
         String vramMb = (in != null && in.hasExtra("vram_mb")) ? in.getStringExtra("vram_mb") : prefs.getString(Launcher.PREF_VRAM_MB, "auto");
@@ -235,7 +234,6 @@ public class Dmc5Activity extends SDLActivity {
         nativeSetenv("HP_GPU_PROF", gpuProf ? "1" : "0");
         nativeSetenv("DMC5_ADPF", "1");
         nativeSetenv("HP_MAX_FRAME_LATENCY", String.valueOf(frameQueue));
-        nativeSetenv("HP_TBDR_SAFE", tbdrSafe ? "1" : "0");
         nativeSetenv("DMC5_DXVK_BACKEND", dxvkVer != null ? dxvkVer : "2.6.9");
         nativeSetenv("DMC5_DXVK_ASYNC", dxvkAsync != null ? dxvkAsync : "auto");
         if (vramMb != null && !vramMb.isEmpty() && !"auto".equals(vramMb)) nativeSetenv("W64_VRAM_MB", vramMb);

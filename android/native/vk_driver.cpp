@@ -700,6 +700,9 @@ extern "C" void dmc5LoadCustomVulkanDriver(const char* tempDir) {
         setenv("VKBRIDGE_WG_INIT", "1", 0);
         setenv("VKBRIDGE_WG_ZERO", "1", 0);
         setenv("VKBRIDGE_YCBCR_SWAP", "1", 0);
+        /* Experiment: faster BC transcoding for texture-heavy scenes. Set to 0
+         * through debug.dmc5recomp.env to compare. */
+        setenv("VKBRIDGE_BC_FAST", "1", 0);
         setenv("BCN_TRANSCODE_TO_ASTC", "0", 1);
         /* Decode through a staging buffer: direct image-view writes need STORAGE
          * on sRGB images, which Vulkan does not allow without extra flags. */

@@ -54,7 +54,6 @@ public class Launcher extends Activity {
     static final String PREF_INTERLACED = "interlaced_mode";  // auto | on | off
     static final String PREF_GPU_PROF = "gpu_prof";
     static final String PREF_FRAME_QUEUE = "frame_queue";     // 1 | 2 | 3
-    static final String PREF_TBDR_SAFE = "tbdr_safe";         // true | false
     static final String PREF_DXVK_VER = "dxvk_ver";           // 1.9.2 | 2.6.9
     static final String PREF_DXVK_ASYNC = "dxvk_async";       // gpl_async | async | off
     static final String PREF_VRAM_MB = "vram_mb";             // auto | 2048 | 3072 | 4096 | 6144
@@ -424,7 +423,7 @@ public class Launcher extends Activity {
     private Button[] menuBtns;
     private GfxMenu gfxMenu;
     private Button presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
-    private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn, tbdrSafeBtn;
+    private Button hudBtn, turboBtn, perfLogBtn, cpuBtn, shaderBtn, aspectBtn, interlacedBtn, gpuProfBtn, frameQueueBtn;
     private Button dxvkBtn, asyncBtn, vramBtn, rumbleBtn; private Button fgBtn, fgGenBtn, fgModelBtn, fgMultBtn, fgFlowBtn, importLsfgBtn, removeLsfgBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
@@ -658,8 +657,6 @@ public class Launcher extends Activity {
         int fqStr = (fq == 2) ? R.string.fq_2 : (fq == 3) ? R.string.fq_3 : R.string.fq_1;
         frameQueueBtn.setText(getString(R.string.setting_frame_queue, getString(fqStr)));
 
-        boolean tbdrSafe = p.getBoolean(PREF_TBDR_SAFE, false);
-        tbdrSafeBtn.setText(getString(R.string.setting_tbdr_safe, getString(tbdrSafe ? R.string.opt_on : R.string.opt_off)));
 
         String dxvkVer = p.getString(PREF_DXVK_VER, "2.6.9");
         dxvkBtn.setText(getString(R.string.setting_dxvk, getString("3.2.1".equals(dxvkVer) ? R.string.dxvk_321 : "2.6.9".equals(dxvkVer) ? R.string.dxvk_269 : R.string.dxvk_192)));
@@ -667,7 +664,9 @@ public class Launcher extends Activity {
         String asyncMode = p.getString(PREF_DXVK_ASYNC, "auto");
         int aStr = R.string.async_gpl;
         if ("async".equals(asyncMode)) aStr = R.string.async_only;
-        else if ("off".equals(asyncMode) || isMaliDevice()) aStr = R.string.async_off;
+        else if ("off".equals(asyncMode) || isMaliDevice()
+                || ("auto".equals(asyncMode) && "1.9.2".equals(dxvkVer))) aStr = R.string.async_off;
+        else if ("1.9.2".equals(dxvkVer)) aStr = R.string.async_only;   /* 1.9.2 has no GPL */
         asyncBtn.setText(getString(R.string.setting_async, getString(aStr)));
 
         String vram = p.getString(PREF_VRAM_MB, "auto");
@@ -761,7 +760,6 @@ public class Launcher extends Activity {
           .append(" interlaced=").append(p.getString(PREF_INTERLACED, "auto"))
           .append(" gpuprof=").append(p.getBoolean(PREF_GPU_PROF, false))
           .append(" fq=").append(p.getInt(PREF_FRAME_QUEUE, 1))
-          .append(" tbdrSafe=").append(p.getBoolean(PREF_TBDR_SAFE, false))
           .append(" dxvk=").append(p.getString(PREF_DXVK_VER, "2.6.9"))
           .append(" async=").append(p.getString(PREF_DXVK_ASYNC, "auto"))
           .append(" vram=").append(p.getString(PREF_VRAM_MB, "auto"))
@@ -1257,14 +1255,7 @@ public class Launcher extends Activity {
             p.edit().putInt(PREF_FRAME_QUEUE, next).apply();
             updateSettingButtons();
         });
-        tbdrSafeBtn = new Dmc5Ui.Row(this);
-        tbdrSafeBtn.setOnClickListener(v -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            p.edit().putBoolean(PREF_TBDR_SAFE, !p.getBoolean(PREF_TBDR_SAFE, false)).apply();
-            updateSettingButtons();
-        });
         settingsRow6.addView(frameQueueBtn, wp);
-        settingsRow6.addView(tbdrSafeBtn, wp);
         pages[2].addView(settingsRow6);
 
         LinearLayout settingsRow7 = new LinearLayout(this);
@@ -1508,7 +1499,6 @@ public class Launcher extends Activity {
         i.putExtra("interlaced_mode", p.getString(PREF_INTERLACED, "auto"));
         i.putExtra("gpu_prof", p.getBoolean(PREF_GPU_PROF, false));
         i.putExtra("frame_queue", p.getInt(PREF_FRAME_QUEUE, 1));
-        i.putExtra("tbdr_safe", p.getBoolean(PREF_TBDR_SAFE, false));
         String overrideDxvk = getIntent() != null ? getIntent().getStringExtra("dxvk_ver") : null;
         i.putExtra("dxvk_ver", overrideDxvk != null ? overrideDxvk : p.getString(PREF_DXVK_VER, "2.6.9"));
         i.putExtra("dxvk_async", p.getString(PREF_DXVK_ASYNC, "auto"));
