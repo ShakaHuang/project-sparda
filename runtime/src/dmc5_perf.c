@@ -3,9 +3,9 @@
  *
  * The PC mod ships as an MFReadWrite.dll proxy. This runtime implements MFReadWrite
  * itself and never loads DLLs from the game folder, so the mod was silently ignored.
- * Here the same code sites are patched in the mapped image before the JIT starts.
- * Byte patterns come from muhopensores/dmc5perfmod. Files on disk are not modified,
- * and the JIT cache is keyed on the .text hash, so each setting gets its own cache.
+ * Here the same code sites are patched in the mapped image after the code cache is loaded.
+ * Byte patterns come from muhopensores/dmc5perfmod. Files on disk are not modified.
+ * The cache is keyed on the unpatched .text; patched functions are rebuilt in RAM only.
  *
  * Every patch is in place (no code cave). disable_lods is not supported: the mod's
  * two stores plus the original load do not fit in the 7 bytes available.
@@ -36,6 +36,64 @@ static const feature_t k_features[] = {
                             4, "\xC6\x43\x31\x00" } } },
 };
 #define NFEAT ((int)(sizeof k_features / sizeof k_features[0]))
+
+/* Journal of every runtime write into the game image: which code must not be cached, and
+ * how to undo it when replaying old patch combinations. */
+typedef struct { uint8_t *at; uint8_t *old; uint32_t len; int code; } patch_rec_t;
+static patch_rec_t *g_rec;
+static size_t g_nrec, g_caprec;
+int w64_patch_quiet;
+
+void w64_patch_note(void *at, size_t len, int code)
+{
+    if (g_nrec == g_caprec) {
+        size_t cap = g_caprec ? g_caprec * 2 : 64;
+        patch_rec_t *r = realloc(g_rec, cap * sizeof *r);
+        if (!r) abort();
+        g_rec = r;
+        g_caprec = cap;
+    }
+    uint8_t *old = malloc(len);
+    if (!old) abort();
+    memcpy(old, at, len);
+    g_rec[g_nrec++] = (patch_rec_t){ at, old, (uint32_t)len, code };
+    if (!w64_patch_quiet)
+        w64_log("[patch] %s %#llx..%#llx", code ? "code" : "data", (unsigned long long)(uintptr_t)at,
+                (unsigned long long)(uintptr_t)at + len);
+}
+
+/* write only if it changes something, so a no-op patch invalidates nothing */
+void w64_patch_write(void *at, const void *src, size_t len)
+{
+    if (!memcmp(at, src, len)) return;
+    w64_patch_note(at, len, 1);
+    memcpy(at, src, len);
+}
+
+size_t w64_patch_count(void) { return g_nrec; }
+
+size_t w64_patch_code_ranges(uint64_t *out, size_t cap)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < g_nrec; i++) {
+        if (!g_rec[i].code) continue;
+        if (out && n < cap) {
+            out[2 * n] = (uint64_t)(uintptr_t)g_rec[i].at;
+            out[2 * n + 1] = out[2 * n] + g_rec[i].len;
+        }
+        n++;
+    }
+    return n;
+}
+
+void w64_patch_undo_all(void)
+{
+    while (g_nrec) {
+        patch_rec_t *r = &g_rec[--g_nrec];
+        memcpy(r->at, r->old, r->len);
+        free(r->old);
+    }
+}
 
 /* performance.ini: key = 0|1, anything after the value (e.g. "# comment") is ignored */
 static int read_ini(const char *gamedir, int *on, int *lods)
@@ -101,7 +159,7 @@ void w64_perf_apply(uint8_t *img, size_t size, const char *gamedir)
 {
     int on[NFEAT] = {0}, lods = 0;
     if (!read_ini(gamedir, on, &lods)) return;
-    if (lods) w64_log("[perf] disable_lods: not supported, ignored");
+    if (lods && !w64_patch_quiet) w64_log("[perf] disable_lods: not supported, ignored");
     for (int i = 0; i < NFEAT; i++) {
         const feature_t *f = &k_features[i];
         uint8_t *at[2] = {0};
@@ -116,7 +174,7 @@ void w64_perf_apply(uint8_t *img, size_t size, const char *gamedir)
             }
         }
         if (!ok) continue;                      /* all sites of a feature or none */
-        for (int s = 0; s < f->nsites; s++) memcpy(at[s], f->site[s].bytes, (size_t)f->site[s].len);
-        w64_log("[perf] %s: applied", f->key);
+        for (int s = 0; s < f->nsites; s++) w64_patch_write(at[s], f->site[s].bytes, (size_t)f->site[s].len);
+        if (!w64_patch_quiet) w64_log("[perf] %s: applied", f->key);
     }
 }

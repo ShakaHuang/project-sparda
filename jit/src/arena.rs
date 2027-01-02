@@ -151,6 +151,31 @@ impl CodeTable {
         self.fallback.lock().unwrap().insert(target, raw);
     }
 
+    /// Every guest VA that currently has code.
+    pub fn targets(&self) -> Vec<u64> {
+        let mut out: Vec<u64> = self
+            .slots
+            .iter()
+            .filter(|s| !s.fn_ptr.load(Ordering::Acquire).is_null())
+            .map(|s| s.target.load(Ordering::Relaxed))
+            .collect();
+        out.extend(self.fallback.lock().unwrap().keys().copied());
+        out
+    }
+
+    /// Drop one entry. The slot keeps its key so later probe chains stay intact.
+    pub fn remove(&self, target: u64) {
+        let h = Self::hash(target);
+        for probe in 0..8 {
+            let slot = &self.slots[(h + probe) & CACHE_MASK];
+            if slot.target.load(Ordering::Relaxed) == target {
+                slot.fn_ptr.store(ptr::null_mut(), Ordering::Release);
+            }
+        }
+        self.fallback.lock().unwrap().remove(&target);
+        self.gen.fetch_add(1, Ordering::Release);
+    }
+
     pub fn clear(&self) {
         for slot in self.slots.iter() {
             slot.fn_ptr.store(ptr::null_mut(), Ordering::Release);

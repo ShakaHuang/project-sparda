@@ -220,8 +220,13 @@ fn find_compatible_aot_bundle(
     pe_sha16: &str,
 ) -> Option<PathBuf> {
     let prefix = format!("dmc5jit-v{CACHE_VERSION}-{arch}-aot-c");
-    let suffix = format!("-t{tso}-{pe_sha16}.bin");
     let mut best: Option<(u32, PathBuf)> = None;
+    // Exact TSO mode first; otherwise a stronger-ordered bundle (higher t) is also correct.
+    for t in tso..=3 {
+    if best.is_some() {
+        break;
+    }
+    let suffix = format!("-t{t}-{pe_sha16}.bin");
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.flatten() {
             let name = entry.file_name();
@@ -237,6 +242,7 @@ fn find_compatible_aot_bundle(
                 }
             }
         }
+    }
     }
     best.map(|(_, p)| p)
 }
@@ -271,12 +277,17 @@ impl DiskCache {
         let caps = host_arm64_caps();
         let tso = arm_tso_mode();
         // Remove stale older-version cache files so upgrades don't leave hundreds of MB behind.
+        // Only strictly older versions: never by hash, never a newer version.
         if let Ok(entries) = fs::read_dir(&dir) {
-            let cur_prefix = format!("dmc5jit-v{CACHE_VERSION}-");
             for entry in entries.flatten() {
                 let name = entry.file_name();
                 if let Some(s) = name.to_str() {
-                    if s.starts_with("dmc5jit-v") && s.ends_with(".bin") && !s.starts_with(&cur_prefix) {
+                    let older = s
+                        .strip_prefix("dmc5jit-v")
+                        .and_then(|r| r.split('-').next())
+                        .and_then(|v| v.parse::<u32>().ok())
+                        .is_some_and(|v| v < CACHE_VERSION);
+                    if older && s.ends_with(".bin") {
                         let _ = fs::remove_file(entry.path());
                     }
                 }
@@ -442,6 +453,36 @@ mod tests {
         let aot_len_before = fs::metadata(&aot_c0).unwrap().len();
         dc.as_ref().unwrap().append(0x14000_4000, 0, &mk_dummy());
         assert_eq!(fs::metadata(&aot_c0).unwrap().len(), aot_len_before);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cleanup_keeps_other_hashes_and_newer_versions() {
+        let dir = std::env::temp_dir().join(format!("dmc5_clean_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let names = [
+            "dmc5jit-v3-aarch64-c7-t1-1111111111111111.bin",
+            "dmc5jit-v4-aarch64-c7-t1-2222222222222222.bin",
+            "dmc5jit-v5-aarch64-c7-t1-3333333333333333.bin",
+            "app.dxvk-cache",
+        ];
+        for n in names {
+            fs::write(dir.join(n), b"x").unwrap();
+        }
+        let aot = dir.join("dmc5jit-v4-aarch64-aot-c7-t3-74c6cc0df67706a4.bin");
+        fs::write(&aot, b"x").unwrap();
+        // A stronger-ordered bundle serves a weaker mode, never the other way round.
+        assert_eq!(find_compatible_aot_bundle(&dir, "aarch64", 7, 1, "74c6cc0df67706a4"), Some(aot.clone()));
+        let weak = dir.join("dmc5jit-v4-aarch64-aot-c7-t1-4444444444444444.bin");
+        fs::write(&weak, b"x").unwrap();
+        assert_eq!(find_compatible_aot_bundle(&dir, "aarch64", 7, 3, "4444444444444444"), None);
+        let _ = DiskCache::open_and_load(dir.to_str().unwrap(), "9999999999999999", 1, &WxArena::new(), &CodeTable::new());
+        assert!(!dir.join(names[0]).exists());
+        for n in &names[1..] {
+            assert!(dir.join(n).exists(), "{n}");
+        }
+        assert!(aot.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

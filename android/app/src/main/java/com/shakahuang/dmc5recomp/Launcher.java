@@ -548,23 +548,6 @@ public class Launcher extends Activity {
 
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
-    private static long dirSize(File f) {
-        if (f == null || !f.exists()) return 0L;
-        if (f.isFile()) return f.length();
-        File[] list = f.listFiles();
-        if (list == null) return 0L;
-        long s = 0L;
-        for (File c : list) s += dirSize(c);
-        return s;
-    }
-
-    private static void deleteRecursive(File f) {
-        if (f == null || !f.exists()) return;
-        File[] list = f.listFiles();
-        if (list != null) for (File c : list) deleteRecursive(c);
-        f.delete();
-    }
-
     private String driverLabel(SharedPreferences p) {
         String mode = p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "system");
         if ("turnip".equals(mode)) return getString(R.string.drv_turnip);
@@ -657,7 +640,6 @@ public class Launcher extends Activity {
         int fqStr = (fq == 2) ? R.string.fq_2 : (fq == 3) ? R.string.fq_3 : R.string.fq_1;
         frameQueueBtn.setText(getString(R.string.setting_frame_queue, getString(fqStr)));
 
-
         String dxvkVer = p.getString(PREF_DXVK_VER, "2.6.9");
         dxvkBtn.setText(getString(R.string.setting_dxvk, getString("3.2.1".equals(dxvkVer) ? R.string.dxvk_321 : "2.6.9".equals(dxvkVer) ? R.string.dxvk_269 : R.string.dxvk_192)));
 
@@ -713,19 +695,22 @@ public class Launcher extends Activity {
 
     private void updateJitCacheButton() {
         if (clearJitBtn == null) return;
-        File u = userDir(this);
-        long bytes = dirSize(jitCacheDir(this))
-                + dirSize(new File(u, "dxvk_cache"))
-                + dirSize(new File(u, "dxvk269_cache"))
-                + dirSize(new File(u, "mesa_cache"))
-                + dirSize(new File(getCacheDir(), "mesa_cache"))
-                + dirSize(new File(u, "app_process64.dxvk-cache"))
-                + dirSize(new File(u, "vk_pipeline.cache"));
-        String sz = bytes <= 0L
-                ? getString(R.string.status_jit_cache_empty)
-                : String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
-        clearJitBtn.setText(getString(R.string.btn_clear_jit_cache, sz));
-        clearJitBtn.setEnabled(bytes > 0L);
+        long bytes = 0L;
+        for (File f : overlayCacheFiles()) bytes += f.length();
+        clearJitBtn.setText(getString(R.string.btn_clear_jit_cache,
+                String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))));
+        clearJitBtn.setVisibility(bytes > 0L ? View.VISIBLE : View.GONE);
+    }
+
+    /* Whitelist: only the files this device generated itself. Bundled "-aot-" files and every
+     * graphics cache do not match. */
+    private java.util.List<File> overlayCacheFiles() {
+        java.util.List<File> out = new java.util.ArrayList<>();
+        File[] list = jitCacheDir(this).listFiles();
+        if (list != null) for (File f : list)
+            if (f.isFile() && f.getName().matches("dmc5jit-v\\d+-[a-z0-9_]+-c\\d+-t\\d+-[0-9a-f]{16}\\.bin"))
+                out.add(f);
+        return out;
     }
 
     private String readSmallFile(File f) {
@@ -745,7 +730,7 @@ public class Launcher extends Activity {
         boolean hasAot = Dmc5Activity.hasBundledAot(this);
         sb.append("App: v").append(BuildConfig.VERSION_NAME)
           .append(" (code ").append(BuildConfig.VERSION_CODE)
-          .append(hasAot ? ", ARM64 AOT + Lazy JIT dmc5jit-v4" : (BuildConfig.LAZY_JIT ? ", Lazy JIT dmc5jit-v4" : ", AOT")).append(")\n");
+          .append(hasAot ? ", ARM64 bundled + dmc5 v4" : (BuildConfig.LAZY_JIT ? ", dmc5 v4" : ", prebuilt")).append(")\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
           .append(" (Android ").append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT);
         if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != null && !Build.SOC_MODEL.isEmpty()) {
@@ -794,7 +779,7 @@ public class Launcher extends Activity {
                 if (jf.getName().contains("-aot-")) aotBytes += jf.length();
                 else if (jf.getName().endsWith(".bin")) ovlBytes += jf.length();
             }
-            sb.append("JIT Cache: AOT=").append(aotBytes / (1024 * 1024)).append(" MiB, Overlay=")
+            sb.append("Code cache: bundled=").append(aotBytes / (1024 * 1024)).append(" MiB, Overlay=")
               .append(ovlBytes >= 1024 * 1024 ? (ovlBytes / (1024 * 1024)) + " MiB" : (ovlBytes / 1024) + " KiB").append('\n');
         }
         sb.append("=================================================\n");
@@ -844,7 +829,7 @@ public class Launcher extends Activity {
         if (errFile.isFile() && errFile.length() > 0L) {
             String errTail = readSmallFile(errFile);
             if (!errTail.isEmpty()) {
-                sb.append("\n--- stderr / JIT ---\n").append(errTail).append('\n');
+                sb.append("\n--- stderr ---\n").append(errTail).append('\n');
             }
         }
         String out = sb.toString();
@@ -915,7 +900,6 @@ public class Launcher extends Activity {
             status.setText(getString(R.string.status_log_export_failed, String.valueOf(e.getMessage())));
         }
     }
-
 
     private static native String nativeGpuProbe(String mode, String dir, String lib, String name, String tmp);
     private static native String nativeGpuName();
@@ -1323,14 +1307,7 @@ public class Launcher extends Activity {
         if (BuildConfig.LAZY_JIT) {
             clearJitBtn = new Dmc5Ui.Row(this);
             clearJitBtn.setOnClickListener(v -> {
-                File u = userDir(this);
-                deleteRecursive(jitCacheDir(this));
-                deleteRecursive(new File(u, "dxvk_cache"));
-                deleteRecursive(new File(u, "dxvk269_cache"));
-                deleteRecursive(new File(u, "mesa_cache"));
-                deleteRecursive(new File(getCacheDir(), "mesa_cache"));
-                new File(u, "app_process64.dxvk-cache").delete();
-                new File(u, "vk_pipeline.cache").delete();
+                for (File f : overlayCacheFiles()) f.delete();
                 updateJitCacheButton();
                 status.setText(R.string.status_jit_cache_cleared);
             });
@@ -1372,7 +1349,6 @@ public class Launcher extends Activity {
             startGame();
         }
     }
-
 
     private void showPage(int idx) {
         if (pages == null) return;
@@ -1516,7 +1492,6 @@ public class Launcher extends Activity {
         }
         startActivity(i);
     }
-
 
     /** Folder browser over real paths (needs All Files Access). */
     private void browseFolder(File dir) {

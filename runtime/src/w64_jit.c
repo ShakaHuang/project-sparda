@@ -6,7 +6,6 @@
  */
 #ifdef W64_LAZY_JIT
 #define _GNU_SOURCE
-#include <dirent.h>
 #include "w64.h"
 #include "eh64.h"
 #include <math.h>
@@ -80,6 +79,7 @@ _Static_assert(offsetof(SeCpu, mxcsr) == 500, "SeCpu.mxcsr offset mismatch");
 /* Rust exports from jit/src/lib.rs */
 extern void w64_jit_set_eh_hook(void *eh_call_fn);
 extern int32_t w64_jit_init(uint64_t image_base, const uint8_t *image_bytes, size_t image_size, const char *cache_dir);
+extern uint64_t w64_jit_invalidate_patched(const uint64_t *ranges, size_t count);
 extern int32_t w64_jit_add_image(uint64_t image_base, const uint8_t *image_bytes, size_t image_size);
 extern int32_t w64_jit_call(SeCpu *c, uint64_t target);
 extern int32_t w64_jit_call_raw(SeCpu *c, uint64_t target);
@@ -512,17 +512,7 @@ int w64_jit_setup(const char *userdir)
     snprintf(cdir, sizeof cdir, "%s/jit_cache", userdir && *userdir ? userdir : ".");
     mkdir(cdir, 0777);
     w64_jit_set_eh_hook((void *)(uintptr_t)w64_jit_eh_call);
-    /* The AOT bundle is named by a hash of the UNPATCHED code section: any performance.ini
-     * patch changes that hash and the whole bundle is silently ignored. AOT wins. */
-    int has_aot = 0;
-    DIR *d = opendir(cdir);
-    if (d) {
-        for (struct dirent *e; !has_aot && (e = readdir(d));)
-            has_aot = strstr(e->d_name, "-aot-c") != NULL && strstr(e->d_name, ".bin") != NULL;
-        closedir(d);
-    }
-    if (has_aot) w64_log("[perf] AOT bundle present: performance.ini code patches skipped");
-    else w64_perf_apply((uint8_t *)(uintptr_t)g_mods[0].base, (size_t)g_mods[0].size, w64_gamedir);
+    /* Order matters: hash and load the cache from the clean image, patch afterwards. */
     if (w64_jit_init(g_mods[0].base, (const uint8_t *)(uintptr_t)g_mods[0].base,
                      (size_t)g_mods[0].size, cdir) != 0) {
         w64_log("[jit] w64_jit_init failed");
@@ -534,6 +524,23 @@ int w64_jit_setup(const char *userdir)
             w64_log("[jit] w64_jit_add_image failed for %s", g_mods[i].spec->name);
             return -1;
         }
+    }
+    uint8_t *img = (uint8_t *)(uintptr_t)g_mods[0].base;
+    size_t size = (size_t)g_mods[0].size;
+    w64_migrate_overlays(cdir, img, size, w64_gamedir);
+    const char *scr = getenv("W64_SCREEN");
+    int sw = 0, sh = 0;
+    if (scr && sscanf(scr, "%dx%d", &sw, &sh) == 2) w64_apply_output_patches(sw, sh);
+    w64_perf_apply(img, size, w64_gamedir);
+    size_t nr = w64_patch_code_ranges(NULL, 0);
+    if (nr) {
+        uint64_t *r = malloc(nr * 2 * sizeof *r);
+        if (!r) return -1;
+        w64_patch_code_ranges(r, nr);
+        uint64_t gone = w64_jit_invalidate_patched(r, nr);
+        w64_log("[jit] %llu cached functions rebuilt because of %llu patched ranges",
+                (unsigned long long)gone, (unsigned long long)nr);
+        free(r);
     }
     uint64_t comp = 0, cached = 0;
     w64_jit_stats(&comp, &cached);

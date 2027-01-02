@@ -872,6 +872,8 @@ static void patch_dmc5_ultrawide(uint8_t *img, size_t size, int w, int h)
     for (size_t i = 0; i < need; i++)
         if (img[cave + i]) { w64_log("[dmc5] ultrawide skipped: no room for stubs"); return; }
 
+    w64_patch_note(img + cave, 4, 0);
+    w64_patch_note(img + cave + 4, need - 4, 1);
     memcpy(img + cave, &k, 4);
     for (int i = 0; i < 4; i++) {
         uint8_t *s = img + cave + 4 + 40 * i, *o = s;
@@ -882,30 +884,28 @@ static void patch_dmc5_ultrawide(uint8_t *img, size_t size, int w, int h)
         if (cam[i].only_horizontal) { memcpy(o, "\x80\x7F\x40\x00\x75\x08", 6); o += 6; }
         memcpy(o, "\xF3\x0F\x59\x05", 4); uw_rel32(o + 4, img + cave); o += 8;    /* mulss xmm0,[k] */
         memcpy(o, "\x48\x83\xC4\x28\xC3", 5);                                    /* add rsp,28h; ret */
+        w64_patch_note(img + call[i] + 1, 4, 1);
         uw_rel32(img + call[i] + 1, s);
     }
     for (int i = 0; i < 2; i++) {
         n = uw_parse(fit_pat[i], p);
         for (size_t from = 0; from < size && uw_find(img + from, size - from, p, n, &at); from += at + 1)
-            if (!((img[from + at + 1] >> 3) & 7)) memcpy(img + from + at, "\x31\xC0\x90", 3);
+            if (!((img[from + at + 1] >> 3) & 7)) w64_patch_write(img + from + at, "\x31\xC0\x90", 3);
     }
-    memcpy(img + size_call, "\x31\xC0\x0F\x1F\x00", 5);
-    w64_log("[dmc5] ultrawide patched: %dx%d, view widened x%.3f", w, h, (double)k);
+    w64_patch_write(img + size_call, "\x31\xC0\x0F\x1F\x00", 5);
+    if (!w64_patch_quiet) w64_log("[dmc5] ultrawide patched: %dx%d, view widened x%.3f", w, h, (double)k);
 }
 
 /* DMC5 writes its output size as a literal 1920x1080 at two call sites (create and resize of the
  * engine's swapchain), overriding the resolution it just applied from its own options. Rewrite the
- * immediates to the launcher size. Runs before the JIT hashes .text, so stale translations are not
- * reused. All four instructions must match, otherwise nothing is touched (other exe version). */
-static void patch_dmc5_output_size(const w64_module_t *exe)
+ * immediates to the launcher size. Runs after the code cache is loaded. All four instructions must match, otherwise nothing is touched (other exe version). */
+static void patch_dmc5_output_size(const w64_module_t *exe, int w, int h)
 {
     static const struct { uint32_t rva; uint8_t op; uint32_t imm; } site[] = {
         { 0x24b79c9, 0xb9, 1080 }, { 0x24b79d6, 0xb8, 1920 },
         { 0x24b7ad9, 0xb9, 1080 }, { 0x24b7ae5, 0xb8, 1920 },
     };
-    const char *s = getenv("W64_SCREEN");
-    int w = 0, h = 0;
-    if (!s || sscanf(s, "%dx%d", &w, &h) != 2 || w < 320 || h < 240 || w > 4096 || h > 4096) return;
+    if (w < 320 || h < 240 || w > 4096 || h > 4096) return;
     for (size_t i = 0; i < sizeof site / sizeof *site; i++) {
         uint8_t want[6] = { 0x41, site[i].op };
         memcpy(want + 2, &site[i].imm, 4);
@@ -916,11 +916,13 @@ static void patch_dmc5_output_size(const w64_module_t *exe)
     }
     for (size_t i = 0; i < sizeof site / sizeof *site; i++) {
         uint32_t v = (uint32_t)(site[i].op == 0xb8 ? w : h);
-        memcpy((void *)(uintptr_t)(exe->base + site[i].rva + 2), &v, 4);
+        w64_patch_write((void *)(uintptr_t)(exe->base + site[i].rva + 2), &v, 4);
     }
-    w64_log("[dmc5] output size patched: 1920x1080 -> %dx%d", w, h);
+    if (!w64_patch_quiet) w64_log("[dmc5] output size patched: 1920x1080 -> %dx%d", w, h);
     patch_dmc5_ultrawide((uint8_t *)(uintptr_t)exe->base, exe->size, w, h);
 }
+
+void w64_apply_output_patches(int w, int h) { patch_dmc5_output_size(&g_mods[0], w, h); }
 
 int w64_load(const char *gamedir)
 {
@@ -971,7 +973,6 @@ int w64_load(const char *gamedir)
     }
     ht_build();
 #ifdef W64_LAZY_JIT
-    patch_dmc5_output_size(exe);
     { extern int w64_jit_setup(const char *userdir); if (w64_jit_setup(w64_userdir)) return -1; }
 #endif
     return 0;

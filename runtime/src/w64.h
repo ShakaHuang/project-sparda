@@ -177,6 +177,14 @@ uint16_t *utf8_to_w16_dup(const char *s);
 /* ---- paths ---- */
 int w64_log_changed(const char *key, const char *value);
 void w64_perf_apply(uint8_t *img, size_t size, const char *gamedir);
+extern int w64_patch_quiet;
+void w64_patch_note(void *at, size_t len, int code);      /* call before writing */
+void w64_patch_write(void *at, const void *src, size_t len);
+size_t w64_patch_count(void);
+size_t w64_patch_code_ranges(uint64_t *out, size_t cap);
+void w64_patch_undo_all(void);
+void w64_apply_output_patches(int w, int h);
+void w64_migrate_overlays(const char *cdir, const uint8_t *img, size_t size, const char *gamedir);
 extern char w64_gamedir[1024];       /* host directory holding resources.gpak */
 extern char w64_userdir[1024];       /* host directory for saves/config (C:\ maps here) */
 void w64_host_path(const char *win, char *out, size_t cap);   /* Windows path -> host path */

@@ -140,6 +140,15 @@ public class Dmc5Activity extends SDLActivity {
             nativeSetenv("HP_SGSR", presentFsr ? "1" : "0");
             nativeSetenv("W64_OUTPUT_SIZE", view[0] + "x" + view[1]);
             nativeSetenv("W64_RENDER_SIZE", rs[0] + "x" + rs[1]);
+            /* Every size the launcher can produce: lets native code recognise old duplicate caches. */
+            StringBuilder sizes = new StringBuilder();
+            for (String r : RenderRes.ALL)
+                for (String a : new String[]{"16_9", "full"}) {
+                    int[] s = RenderRes.renderSize(r, a, panel[0], panel[1]);
+                    String v = Math.max(s[0], s[1]) + "x" + Math.min(s[0], s[1]) + ";";
+                    if (sizes.indexOf(";" + v) < 0 && sizes.indexOf(v) != 0) sizes.append(v);
+                }
+            nativeSetenv("DMC5_LEGACY_SCREENS", sizes.toString());
             Log.i("DMC5Recomp", "early render env " + rs[0] + "x" + rs[1] + " res=" + resMode + " aspect=" + aspectMode + " panel=" + panel[0] + "x" + panel[1]);
         } catch (Throwable t) {
             Log.w("DMC5Recomp", "applyRenderEnvEarly failed: " + t);

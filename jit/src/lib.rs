@@ -26,6 +26,8 @@ struct JitEngine {
     cache: RwLock<Option<DiskCache>>,
     compiled_count: AtomicU64,
     cache_loaded_count: AtomicU64,
+    /// `[lo, hi)` VAs of code rewritten by the runtime patcher this session.
+    patched: RwLock<Vec<(u64, u64)>>,
 }
 
 impl JitEngine {
@@ -38,6 +40,7 @@ impl JitEngine {
             cache: RwLock::new(None),
             compiled_count: AtomicU64::new(0),
             cache_loaded_count: AtomicU64::new(0),
+            patched: RwLock::new(Vec::new()),
         }
     }
 
@@ -80,7 +83,10 @@ impl JitEngine {
         };
 
         // Persist unpatched template bytes + relocs to on-device cache before patching.
-        if let Ok(cache_guard) = self.cache.read() {
+        // Functions built from patched game code stay in RAM only.
+        let from_patched = touches(&decoded, &self.patched.read().unwrap());
+        if from_patched {
+        } else if let Ok(cache_guard) = self.cache.read() {
             if let Some(ref dc) = *cache_guard {
                 let flags = if has_eh { FLAG_EH } else { 0 };
                 dc.append(target, flags, &compiled);
@@ -115,6 +121,44 @@ impl JitEngine {
         }
         Some((func, has_eh))
     }
+}
+
+/// True when any decoded instruction overlaps one of the `[lo, hi)` ranges.
+fn touches(f: &decoder::DecodedFunction, ranges: &[(u64, u64)]) -> bool {
+    ranges.iter().any(|&(lo, hi)| {
+        f.instructions
+            .range(lo.saturating_sub(15)..hi)
+            .any(|(&pc, ins)| pc + ins.len() as u64 > lo)
+    })
+}
+
+/// SHA-256 prefix of the first executable section (the cache key).
+fn code_sha16(image: &[u8]) -> String {
+    let rd = |o: usize| u32::from_le_bytes([image[o], image[o + 1], image[o + 2], image[o + 3]]) as usize;
+    let mut hash_slice = image;
+    if image.len() >= 0x40 {
+        let pe_off = rd(0x3c);
+        if pe_off + 24 <= image.len() {
+            let nsecs = u16::from_le_bytes([image[pe_off + 6], image[pe_off + 7]]) as usize;
+            let opt_sz = u16::from_le_bytes([image[pe_off + 20], image[pe_off + 21]]) as usize;
+            let sec_base = pe_off + 24 + opt_sz;
+            for i in 0..nsecs {
+                let so = sec_base + i * 40;
+                if so + 40 > image.len() {
+                    break;
+                }
+                if (rd(so + 36) & 0x2000_0000) != 0 {
+                    let va = rd(so + 12);
+                    let end = va.saturating_add(rd(so + 8)).min(image.len());
+                    if end > va {
+                        hash_slice = &image[va..end];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    sha256::sha256_hex_prefix(hash_slice, 8)
 }
 
 static ENGINE: OnceLock<JitEngine> = OnceLock::new();
@@ -169,35 +213,11 @@ pub unsafe extern "C" fn w64_jit_init(
     }
     let eng = engine();
     let pe = MappedPe::from_memory(image_base, image_bytes, image_size);
-    let pe_slice = core::slice::from_raw_parts(image_bytes, image_size);
-    /* Hash the first executable (.text) section only so runtime IAT patching with
-     * host ASLR data-import addresses never invalidates the persistent disk cache. */
-    let mut hash_slice = pe_slice;
-    if pe_slice.len() >= 0x40 {
-        let pe_off = u32::from_le_bytes([pe_slice[0x3c], pe_slice[0x3d], pe_slice[0x3e], pe_slice[0x3f]]) as usize;
-        if pe_off + 24 <= pe_slice.len() {
-            let nsecs = u16::from_le_bytes([pe_slice[pe_off + 6], pe_slice[pe_off + 7]]) as usize;
-            let opt_sz = u16::from_le_bytes([pe_slice[pe_off + 20], pe_slice[pe_off + 21]]) as usize;
-            let sec_base = pe_off + 24 + opt_sz;
-            for i in 0..nsecs {
-                let so = sec_base + i * 40;
-                if so + 40 > pe_slice.len() { break; }
-                let ch = u32::from_le_bytes([pe_slice[so + 36], pe_slice[so + 37], pe_slice[so + 38], pe_slice[so + 39]]);
-                if (ch & 0x2000_0000) != 0 {
-                    let vs = u32::from_le_bytes([pe_slice[so + 8], pe_slice[so + 9], pe_slice[so + 10], pe_slice[so + 11]]) as usize;
-                    let va = u32::from_le_bytes([pe_slice[so + 12], pe_slice[so + 13], pe_slice[so + 14], pe_slice[so + 15]]) as usize;
-                    let end = va.saturating_add(vs).min(pe_slice.len());
-                    if end > va {
-                        hash_slice = &pe_slice[va..end];
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    let pe_sha16 = sha256::sha256_hex_prefix(hash_slice, 8);
+    // Must be called before any runtime patch: the key names the unmodified game code.
+    let pe_sha16 = code_sha16(core::slice::from_raw_parts(image_bytes, image_size));
 
     eng.nt_table.clear();
+    eng.patched.write().unwrap().clear();
     let cache_dir_str = if !cache_dir.is_null() {
         CStr::from_ptr(cache_dir).to_str().unwrap_or("")
     } else {
@@ -228,6 +248,40 @@ pub unsafe extern "C" fn w64_jit_init(
     imgs.clear();
     imgs.push(pe);
     0
+}
+
+/// Writes 16 hex digits + NUL: the cache key of the image as it is right now.
+#[no_mangle]
+pub unsafe extern "C" fn w64_jit_code_sha16(image_bytes: *const u8, image_size: usize, out: *mut u8) {
+    let sha = code_sha16(core::slice::from_raw_parts(image_bytes, image_size));
+    core::ptr::copy_nonoverlapping(sha.as_ptr(), out, 16);
+    *out.add(16) = 0;
+}
+
+/// `ranges` holds `count` `[lo, hi)` VA pairs of patched code in the main image. Evicts every
+/// loaded function that decodes through them, so it is rebuilt from the patched bytes.
+#[no_mangle]
+pub unsafe extern "C" fn w64_jit_invalidate_patched(ranges: *const u64, count: usize) -> u64 {
+    let eng = engine();
+    let list: Vec<(u64, u64)> = (0..count).map(|i| (*ranges.add(2 * i), *ranges.add(2 * i + 1))).collect();
+    let imgs = eng.images.read().unwrap();
+    let Some(pe) = imgs.first() else { return 0 };
+    let mut evicted = 0;
+    for va in eng.nt_table.targets() {
+        if !pe.contains_code(va) {
+            continue;
+        }
+        let (lo, hi) = pe.pdata_range_for(va).unwrap_or((va, va.saturating_add(65536)));
+        if !list.iter().any(|&(s, e)| s < hi && e > lo) {
+            continue;
+        }
+        if decoder::decode_function(pe, va, 0).map(|d| touches(&d, &list)).unwrap_or(true) {
+            eng.nt_table.remove(va);
+            evicted += 1;
+        }
+    }
+    *eng.patched.write().unwrap() = list;
+    evicted
 }
 
 #[no_mangle]
@@ -314,5 +368,65 @@ pub extern "C" fn w64_jit_stats(compiled_out: *mut u64, cached_out: *mut u64) {
     }
     if !cached_out.is_null() {
         unsafe { *cached_out = eng.cache_loaded_count.load(Ordering::Relaxed); }
+    }
+}
+
+#[cfg(test)]
+mod patch_tests {
+    use super::*;
+
+    const BASE: u64 = 0x1_4000_0000;
+
+    /// mov eax,1; ret at 0x1000 and 0x2000 (no PE headers: leaf functions).
+    fn image() -> Vec<u8> {
+        let mut v = vec![0u8; 0x4000];
+        for at in [0x1000, 0x2000] {
+            v[at..at + 6].copy_from_slice(&[0xB8, 1, 0, 0, 0, 0xC3]);
+        }
+        v
+    }
+
+    #[test]
+    fn patched_functions_never_reach_disk_and_are_rebuilt() {
+        let dir = std::env::temp_dir().join(format!("dmc5_patch_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cdir = std::ffi::CString::new(dir.to_str().unwrap()).unwrap();
+        let clean_sha = code_sha16(&image());
+        let (f1, f2) = (BASE + 0x1000, BASE + 0x2000);
+        let overlays = || {
+            std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect::<Vec<_>>()
+        };
+        let session = |patch: Option<u8>| {
+            let mut img = image();
+            unsafe { w64_jit_init(BASE, img.as_ptr(), img.len(), cdir.as_ptr()) };
+            let loaded = engine().cache_loaded_count.load(Ordering::Relaxed);
+            let mut evicted = 0;
+            if let Some(b) = patch {
+                unsafe { core::ptr::write_volatile(img.as_mut_ptr().add(0x2001), b) };
+                let r = [BASE + 0x2001, BASE + 0x2002];
+                evicted = unsafe { w64_jit_invalidate_patched(r.as_ptr(), 1) };
+            }
+            let before = engine().compiled_count.load(Ordering::Relaxed);
+            assert!(engine().find_or_compile(f1).is_some());
+            assert!(engine().find_or_compile(f2).is_some());
+            let built = engine().compiled_count.load(Ordering::Relaxed) - before;
+            engine().images.write().unwrap().clear();
+            (loaded, evicted, built)
+        };
+
+        // Patched session: only f1 is persisted.
+        assert_eq!(session(Some(2)), (0, 0, 2));
+        let len_one = std::fs::metadata(&overlays()[0]).unwrap().len();
+        // Other setting: f1 reused, f2 rebuilt, still not persisted.
+        assert_eq!(session(Some(3)), (1, 0, 1));
+        assert_eq!(std::fs::metadata(&overlays()[0]).unwrap().len(), len_one);
+        // Unpatched: f2 is persisted; a later patched session evicts that clean copy.
+        assert_eq!(session(None), (1, 0, 1));
+        assert_eq!(session(None), (2, 0, 0));
+        assert_eq!(session(Some(4)), (2, 1, 1));
+        // One overlay file, named after the clean code.
+        assert_eq!(overlays().len(), 1);
+        assert!(overlays()[0].to_str().unwrap().ends_with(&format!("-{clean_sha}.bin")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
